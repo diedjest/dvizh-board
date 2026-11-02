@@ -275,6 +275,11 @@ def session_prompt(prompt: Prompt, resume: bool) -> str:
         "Update PROGRESS.md, merge, and tag as it says. Then end your turn.",
         "Do not start any other prompt. Do not ask for confirmation.",
         "Never end your turn while a subagent is still running.",
+        "In PROGRESS.md, 'Next prompt:' and 'Last completed prompt:' must always be the exact prompt ID",
+        "from the PROMPTS.md section 12 Prompt Index (for example M01a, M01b, M02a, Gate A),",
+        "never a coarse milestone number from ARCHITECTURE.md (for example M01).",
+        "Never add a Co-Authored-By trailer or any other Claude attribution line to commit messages,",
+        "in your commits or in the developer and qa-reviewer subagents' commits.",
     ]
     if prompt.id == REVIEW_LOOP_PROMPT:
         lines.append("Run exactly one Q11 pass and record it in the Q11 passes table of PROGRESS.md.")

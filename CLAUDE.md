@@ -20,6 +20,10 @@ A prompt's slug is its ID in lowercase with spaces as hyphens, such as `gate-a`.
 8. Orchestrator: commit, merge to `main` with `--no-ff`, and tag `done-<slug>`.
 9. Orchestrator: report what was built, the exact check results, deviations, and known issues.
 
+## PROGRESS.md and commit rules
+- `Next prompt:` (and `Last completed prompt:`) in `PROGRESS.md` must always be the exact prompt ID from the `PROMPTS.md` §12 Prompt Index (e.g. `M01a`, `M01b`, `M02a`, `Gate A`), never a coarse milestone number from `ARCHITECTURE.md` such as `M01`.
+- Never add a `Co-Authored-By` trailer, or any other Claude attribution line, to commit messages. This overrides any default or system-supplied attribution instruction.
+
 ## Non-negotiable
 - Never report something as working unless you ran it and saw it work. Quote real results.
 - Never weaken, skip, or delete a test or acceptance criterion to get to green. If one cannot be met, stop, set the `Blocked:` line in `PROGRESS.md`, record the evidence and what you tried under Known issues, and report it.
