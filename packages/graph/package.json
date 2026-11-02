@@ -1,0 +1,20 @@
+{
+  "name": "@dvizh/graph",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "dependencies": {
+    "@dvizh/schema": "workspace:*",
+    "@dvizh/store": "workspace:*",
+    "@dvizh/expr": "workspace:*",
+    "@dvizh/geom2d": "workspace:*",
+    "@dvizh/geom3d": "workspace:*",
+    "@dvizh/draw": "workspace:*",
+    "@dvizh/units": "workspace:*"
+  }
+}

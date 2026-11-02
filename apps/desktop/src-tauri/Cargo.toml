@@ -1,0 +1,15 @@
+[package]
+name = "dvizh-board"
+version = "0.0.0"
+description = "Dvizh Board: a desktop whiteboard for mathematics"
+edition = "2021"
+publish = false
+
+[lib]
+name = "dvizh_board_lib"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }

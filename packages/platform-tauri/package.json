@@ -1,0 +1,15 @@
+{
+  "name": "@dvizh/platform-tauri",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "dependencies": {
+    "@dvizh/platform": "workspace:*",
+    "@tauri-apps/api": "^2.12.4"
+  }
+}
