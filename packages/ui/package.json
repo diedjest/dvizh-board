@@ -1,0 +1,26 @@
+{
+  "name": "@dvizh/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "dependencies": {
+    "@dvizh/cas": "workspace:*",
+    "@dvizh/engine": "workspace:*",
+    "@dvizh/expr": "workspace:*",
+    "@dvizh/io": "workspace:*",
+    "@dvizh/platform": "workspace:*",
+    "@dvizh/schema": "workspace:*",
+    "mathlive": "0.111.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0"
+  }
+}

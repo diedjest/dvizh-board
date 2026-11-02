@@ -1,0 +1,19 @@
+node_modules
+dist
+target
+test-results
+playwright-report
+pnpm-lock.yaml
+Cargo.lock
+apps/desktop/public/pyodide
+apps/desktop/src-tauri/gen
+apps/desktop/src-tauri/icons
+
+# Documents owned by the owner or by the Orchestrator protocol
+ARCHITECTURE.md
+АРХИТЕКТУРА.md
+PROMPTS.md
+CLAUDE.md
+PROGRESS.md
+.claude
+autopilot.py
