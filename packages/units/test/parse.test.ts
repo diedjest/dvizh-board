@@ -81,6 +81,29 @@ describe('parseQuantity: accepted input', () => {
     expect(parsed('1e3 m').value).toBe(1000);
     expect(parsed('1.5E-2 m').value).toBe(0.015);
     expect(parsed('2,5 cm').value).toBe(2.5);
+    expect(parsed('2,50 cm').value).toBe(2.5);
+    expect(parsed('2,5000 cm').value).toBe(2.5);
+  });
+
+  it('rejects a comma followed by exactly three digits as an ambiguous thousands separator', () => {
+    for (const text of ['1,000 m', '2,500 cm', '1,234 m', '1,234,567 m', '0,125 m']) {
+      expect(parseQuantity(text), text).toBeNull();
+    }
+  });
+
+  it('does not treat inherited Object.prototype names as units', () => {
+    for (const name of [
+      'constructor',
+      'constructor2',
+      'constructor^3',
+      'toString',
+      'valueOf',
+      'hasOwnProperty',
+      '__proto__',
+      'isPrototypeOf',
+    ]) {
+      expect(parseQuantity(`5 ${name}`), name).toBeNull();
+    }
   });
 
   it('parses π multiples, fractions and surds', () => {

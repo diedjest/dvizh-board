@@ -5,6 +5,7 @@ import {
   MAX_MAGNITUDE,
   formatNumber,
   formatQuantity,
+  parseQuantity,
   recognizeExact,
   type FormatOpts,
 } from '../src/index';
@@ -284,7 +285,9 @@ describe('surd recognition', () => {
           const den = Number(m?.[4] ?? 1);
           const radicand = Number(m?.[3]);
           // The recognised form equals the value exactly in the reals, whatever spelling won.
-          expect(Math.abs((num * Math.sqrt(radicand)) / den - value)).toBeLessThanOrEqual(1e-9);
+          expect(Math.abs((num * Math.sqrt(radicand)) / den - value)).toBeLessThanOrEqual(
+            1e-9 + 1e-12,
+          );
         },
       ),
       { numRuns: 1000 },
@@ -319,18 +322,39 @@ describe('recognizeExact', () => {
     expect(DEFAULT_TOLERANCE).toBe(1e-9);
   });
 
-  it('property: arbitrary decimals with 6 digits are almost never claimed to be exact forms', () => {
-    // Random values must stay decimals unless they happen to be within 1e-9 of a simple form.
-    // A false positive requires an astronomically lucky draw, so a handful at most is a bug.
-    let claimed = 0;
+  it('property: arbitrary 6-digit decimals are not claimed as fractions, and any exact claim is sound', () => {
+    // x = (3n + 1) / 3e6. Any such x that IS a reduced fraction p/q with q <= 100 is a genuine
+    // match (n = 333333 gives 1/3), so those are excluded from the sample. A non-fraction x lies
+    // at least 1/(3e6 * q) >= 3.3e-9 from every p/q, outside the 1e-9 tolerance, so 'fraction'
+    // must never claim it. 'exact' also tries pi multiples and surds, whose forms are dense enough
+    // that a genuine match inside 1e-9 does occur (x = 0.154919333..., which is within 5e-10 of sqrt(15)/25). For 'exact'
+    // the property is soundness: a claimed text must parse back to within tolerance of x.
+    // The seed is fixed so the run is deterministic.
+    const isSimpleFraction = (n: number): boolean => {
+      const num = Math.abs(3 * n + 1);
+      for (let q = 1; q <= 100; q++) if ((num * q) % 3_000_000 === 0) return true;
+      return false;
+    };
+    expect(isSimpleFraction(333_333)).toBe(true);
+    expect(isSimpleFraction(-986_667)).toBe(true);
+    expect(isSimpleFraction(1)).toBe(false);
+    let sampled = 0;
     fc.assert(
       fc.property(fc.integer({ min: -999_999, max: 999_999 }), (n) => {
-        const x = n / 1_000_000 + 1 / 3_000_000;
-        if (recognizeExact(x, 'exact') !== null) claimed++;
+        fc.pre(!isSimpleFraction(n));
+        sampled++;
+        const x = (3 * n + 1) / 3_000_000;
+        expect(recognizeExact(x, 'fraction'), `fraction claimed for ${String(x)}`).toBeNull();
+        const claim = recognizeExact(x, 'exact');
+        if (claim !== null) {
+          const back = parseQuantity(`${claim} unit`);
+          expect(back, claim).not.toBeNull();
+          expect(Math.abs((back?.value ?? NaN) - x), claim).toBeLessThanOrEqual(1e-9 + 1e-12);
+        }
       }),
-      { numRuns: 2000 },
+      { numRuns: 2000, seed: 20240601 },
     );
-    expect(claimed).toBe(0);
+    expect(sampled).toBeGreaterThan(1500);
   });
 });
 

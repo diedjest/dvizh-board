@@ -171,6 +171,14 @@ describe('convert: round trip', () => {
     );
   });
 
+  it('rounds once: common decimal conversions give the nearest double', () => {
+    expect(convert({ value: 57, unit: 'cm' }, 'm').value).toBe(0.57);
+    expect(convert({ value: 3, unit: 'mm' }, 'm').value).toBe(0.003);
+    expect(convert({ value: 7, unit: 'cm' }, 'm').value).toBe(0.07);
+    expect(convert({ value: 57, unit: 'cm²' }, 'm²').value).toBe(0.0057);
+    expect(convert({ value: 90, unit: 'deg' }, 'turn').value).toBe(0.25);
+  });
+
   it('property: converting through a third unit agrees with converting directly', () => {
     fc.assert(
       fc.property(

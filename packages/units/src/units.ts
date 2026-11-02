@@ -93,32 +93,34 @@ export class UnitMismatchError extends Error {
 }
 
 /**
- * Multiplier turning a value in `from` into a value in `to`, or null when the units are
- * incompatible. Compatible means: same kind, and for lengths/areas/volumes both physical
- * or both the abstract `unit`.
+ * Scale turning a value in `from` into a value in `to`, as an exact numerator/denominator
+ * pair, or null when the units are incompatible. Compatible means: same kind, and for
+ * lengths/areas/volumes both physical or both the abstract `unit`. Keeping the pair
+ * (instead of a precomputed quotient) lets `convert` compute `value * num / den`, which
+ * rounds once and gives 0.57 for 57 cm in m rather than 0.5700000000000001.
  */
-function ratio(from: UnitInfo, to: UnitInfo): number | null {
+function scale(from: UnitInfo, to: UnitInfo): { num: number; den: number } | null {
   if (from.kind !== to.kind) return null;
   if (from.kind === 'angle') {
-    return PER_TURN[to.base as AngleUnit] / PER_TURN[from.base as AngleUnit];
+    return { num: PER_TURN[to.base as AngleUnit], den: PER_TURN[from.base as AngleUnit] };
   }
   const fromAbstract = from.base === 'unit';
   const toAbstract = to.base === 'unit';
   if (fromAbstract !== toAbstract) return null;
-  if (fromAbstract) return 1;
+  if (fromAbstract) return { num: 1, den: 1 };
   const f = TENTH_MM[from.base as Exclude<LengthUnit, 'unit'>];
   const t = TENTH_MM[to.base as Exclude<LengthUnit, 'unit'>];
-  return (f / t) ** from.power;
+  return { num: f ** from.power, den: t ** from.power };
 }
 
 export function canConvert(from: AnyUnit, to: AnyUnit): boolean {
-  return ratio(infoOf(from), infoOf(to)) !== null;
+  return scale(infoOf(from), infoOf(to)) !== null;
 }
 
 /** Converts `q` to `to`. Throws `UnitMismatchError` for incompatible units. */
 export function convert(q: Quantity, to: AnyUnit): Quantity {
   if (q.unit === to) return { value: q.value, unit: to };
-  const r = ratio(infoOf(q.unit), infoOf(to));
-  if (r === null) throw new UnitMismatchError(q.unit, to);
-  return { value: q.value * r, unit: to };
+  const s = scale(infoOf(q.unit), infoOf(to));
+  if (s === null) throw new UnitMismatchError(q.unit, to);
+  return { value: (q.value * s.num) / s.den, unit: to };
 }

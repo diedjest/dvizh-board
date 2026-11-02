@@ -11,41 +11,46 @@ import type { AnyUnit, AngleUnit, LengthUnit, Quantity } from './units';
  *   unit     := symbol (('^' | '') ('2' | '3'))?    '²' and '³' are normalised to 2 and 3
  *
  * The denominator is a single atom, so "1/2π" is rejected rather than guessed at.
- * A decimal comma is accepted ("2,5 cm"); thousands separators are not.
+ * A decimal comma is accepted ("2,5 cm"), except when exactly three digits follow it
+ * ("1,000 m", "2,500 cm"): that shape is a thousands separator in many locales, so it is
+ * rejected instead of silently read as 1 or 2.5. Write "1.000" or "1000" for such values.
  * This is a hand-written scanner: user text is never passed to eval or a regex-built expression.
  */
 
-const BASE_UNIT_ALIASES: Readonly<Record<string, LengthUnit | AngleUnit>> = {
-  mm: 'mm',
-  cm: 'cm',
-  dm: 'dm',
-  m: 'm',
-  km: 'km',
-  in: 'in',
-  inch: 'in',
-  inches: 'in',
-  ft: 'ft',
-  foot: 'ft',
-  feet: 'ft',
-  unit: 'unit',
-  units: 'unit',
-  rad: 'rad',
-  radian: 'rad',
-  radians: 'rad',
-  deg: 'deg',
-  degree: 'deg',
-  degrees: 'deg',
-  '°': 'deg',
-  grad: 'grad',
-  grads: 'grad',
-  gon: 'grad',
-  gradian: 'grad',
-  gradians: 'grad',
-  turn: 'turn',
-  turns: 'turn',
-};
+const BASE_UNIT_ALIASES: ReadonlyMap<string, LengthUnit | AngleUnit> = new Map<
+  string,
+  LengthUnit | AngleUnit
+>([
+  ['mm', 'mm'],
+  ['cm', 'cm'],
+  ['dm', 'dm'],
+  ['m', 'm'],
+  ['km', 'km'],
+  ['in', 'in'],
+  ['inch', 'in'],
+  ['inches', 'in'],
+  ['ft', 'ft'],
+  ['foot', 'ft'],
+  ['feet', 'ft'],
+  ['unit', 'unit'],
+  ['units', 'unit'],
+  ['rad', 'rad'],
+  ['radian', 'rad'],
+  ['radians', 'rad'],
+  ['deg', 'deg'],
+  ['degree', 'deg'],
+  ['degrees', 'deg'],
+  ['°', 'deg'],
+  ['grad', 'grad'],
+  ['grads', 'grad'],
+  ['gon', 'grad'],
+  ['gradian', 'grad'],
+  ['gradians', 'grad'],
+  ['turn', 'turn'],
+  ['turns', 'turn'],
+]);
 
-const NUMBER_RE = /(?:\d+(?:\.\d*|,\d+)?|\.\d+)(?:[eE][+-]?\d+)?/y;
+const NUMBER_RE = /(?:\d+(?:\.\d*|,(?!\d{3}(?!\d))\d+)?|\.\d+)(?:[eE][+-]?\d+)?/y;
 const UNIT_RE = /^(°|[a-z]+)(?:\s*\^\s*([23])|([23]))?$/;
 const IS_LETTER = /[A-Za-z]/;
 
@@ -145,7 +150,7 @@ function scanValue(src: string, start: number): Scan | null {
 function resolveUnit(token: string): AnyUnit | null {
   const m = UNIT_RE.exec(token.toLowerCase());
   if (m === null) return null;
-  const base = BASE_UNIT_ALIASES[m[1] ?? ''];
+  const base = BASE_UNIT_ALIASES.get(m[1] ?? '');
   if (base === undefined) return null;
   const power = m[2] ?? m[3];
   if (power === undefined) return base;
