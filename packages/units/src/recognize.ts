@@ -2,7 +2,7 @@
  * Exact-looking form RECOGNITION, not exact arithmetic.
  *
  * A float such as 0.7071067811865476 carries no memory of how it was produced. This module
- * looks for a "simple" closed form (fraction, rational multiple of ПЂ, rational multiple of a
+ * looks for a "simple" closed form (fraction, rational multiple of π, rational multiple of a
  * square root) whose value lies within a tolerance of the float, and reports the first good
  * match. A match means "this float is indistinguishable from that form at the requested
  * tolerance", never "this number IS that form". Every function here is therefore tolerance
@@ -11,7 +11,7 @@
  * Tolerance is absolute (in the same units as the value) with a floor of a few ulps of the
  * value, so float noise at large magnitudes cannot make recognition impossible. Values above
  * `MAX_MAGNITUDE` are never recognised: at that size the ulp floor alone is wide enough for
- * arbitrary garbage to land within tolerance of some p/q or pПЂ/q.
+ * arbitrary garbage to land within tolerance of some p/q or pπ/q.
  */
 
 export type ExactStyle = 'fraction' | 'pi' | 'surd';
@@ -76,7 +76,7 @@ function fraction(a: number, tol: number, maxDen: number): Candidate | null {
 function piMultiple(a: number, tol: number, maxDen: number): Candidate | null {
   const m = search(a, Math.PI, tol, maxDen, 1);
   if (m === null) return null;
-  const num = m.p === 1 ? 'ПЂ' : `${m.p}ПЂ`;
+  const num = m.p === 1 ? 'π' : `${m.p}π`;
   return { text: m.q === 1 ? num : `${num}/${m.q}`, error: m.error };
 }
 
@@ -90,7 +90,7 @@ function surd(a: number, tol: number, maxDen: number, maxRad: number): Candidate
     if (!isSquareFree(b)) continue;
     const m = search(a, Math.sqrt(b), tol, maxDen, 1);
     if (m === null) continue;
-    const num = m.p === 1 ? `в€љ${b}` : `${m.p}в€љ${b}`;
+    const num = m.p === 1 ? `√${b}` : `${m.p}√${b}`;
     return { text: m.q === 1 ? num : `${num}/${m.q}`, error: m.error };
   }
   return null;
@@ -99,9 +99,9 @@ function surd(a: number, tol: number, maxDen: number, maxRad: number): Candidate
 /**
  * Returns the recognised closed form of `value` for the given style(s), or null when no
  * form lies within tolerance. `style` may be one form or `'exact'`, which tries fraction,
- * ПЂ-multiple and surd and keeps the one that lies closest to the float. A later form
+ * π-multiple and surd and keeps the one that lies closest to the float. A later form
  * replaces an earlier one only if it is closer by more than float noise, so 1/2 is never
- * displayed as 7ПЂ/44 merely because both pass a loose tolerance.
+ * displayed as 7π/44 merely because both pass a loose tolerance.
  */
 export function recognizeExact(
   value: number,
