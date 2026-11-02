@@ -1,6 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { resolveReactThroughUi } from '../../scripts/vite-react-through-ui';
+import { resolveReactThroughUi } from '../../scripts/vite-react-through-ui.ts';
 
 export default defineConfig({
   plugins: [react(), resolveReactThroughUi()],

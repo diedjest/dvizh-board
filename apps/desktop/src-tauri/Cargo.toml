@@ -9,7 +9,7 @@ publish = false
 name = "dvizh_board_lib"
 
 [build-dependencies]
-tauri-build = "2"
+tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = "2"
+tauri = { version = "2", features = [] }

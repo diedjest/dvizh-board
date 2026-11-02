@@ -17,7 +17,7 @@
     "depcruise": "depcruise --config .dependency-cruiser.cjs apps packages e2e",
     "test": "vitest run",
     "check:rust": "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace",
-    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:contract && pnpm depcruise && pnpm test && pnpm check:rust",
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm depcruise && pnpm check:contract && pnpm test && pnpm check:rust",
     "e2e": "playwright test",
     "bench": "node bench/run.mjs",
     "dev:web": "pnpm --filter @dvizh/web dev",
