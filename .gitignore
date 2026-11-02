@@ -1,0 +1,26 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+target/
+*.tsbuildinfo
+coverage/
+
+# test output
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# generated at build time (Pyodide vendoring)
+apps/desktop/public/pyodide/
+
+# local agent state
+.claude/autopilot.log
+.claude/settings.local.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
