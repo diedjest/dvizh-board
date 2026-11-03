@@ -8,12 +8,17 @@ const MAX_FILE_BYTES = 512 * 1024 * 1024;
 type Entry =
   { readonly kind: 'open'; readonly file: File } | { readonly kind: 'save'; readonly name: string };
 
+const LAST_CONTROL_CODE = 0x1f;
+const RESERVED_CHARACTERS = new Set(['<', '>', ':', '"', '|', '?', '*']);
+
 /** A bare file name with no directory parts and no characters a download would reject. */
 function safeName(name: string | undefined, fallback: string): string {
   const base = (name ?? '').split(/[\\/]/).pop() ?? '';
   // Control characters and reserved characters are removed rather than rejected.
-  // eslint-disable-next-line no-control-regex
-  const cleaned = base.replace(/[\u0000-\u001f<>:"|?*]/g, '').trim();
+  const cleaned = [...base]
+    .filter((c) => (c.codePointAt(0) ?? 0) > LAST_CONTROL_CODE && !RESERVED_CHARACTERS.has(c))
+    .join('')
+    .trim();
   return cleaned.length > 0 && cleaned !== '.' && cleaned !== '..' ? cleaned : fallback;
 }
 

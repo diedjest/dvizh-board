@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactElement } from 'react';
 import type { BoardId, BoardSummary } from '@dvizh/platform';
-import type { BoardLibrary } from '@dvizh/engine';
+import { MAX_TITLE_LENGTH, type BoardLibrary } from '@dvizh/engine';
 import { errorMessage } from './errors';
 import { t } from './i18n';
 
@@ -73,7 +73,7 @@ export function LibraryScreen({
   const submitRename = (event: FormEvent<HTMLFormElement>, id: BoardId): void => {
     event.preventDefault();
     const title = draft.trim();
-    if (title.length === 0 || title.length > 200) {
+    if (title.length === 0 || title.length > MAX_TITLE_LENGTH) {
       setError(t('library.titleInvalid'));
       return;
     }
@@ -118,7 +118,7 @@ export function LibraryScreen({
                     <input
                       autoFocus
                       value={draft}
-                      maxLength={200}
+                      maxLength={MAX_TITLE_LENGTH}
                       onChange={(event) => setDraft(event.target.value)}
                     />
                   </label>

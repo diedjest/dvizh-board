@@ -433,3 +433,32 @@ describe('web platform info', () => {
     expect(() => platform.workers.plot()).toThrow(/worker/);
   });
 });
+
+describe('web file names', () => {
+  const nameFor = async (defaultName: string | undefined): Promise<string | undefined> => {
+    const { platform } = setup();
+    const handle = await platform.files.pickSave(
+      defaultName === undefined ? { filters: [] } : { defaultName, filters: [] },
+    );
+    return handle?.name;
+  };
+
+  it('drops directory parts, control characters and reserved characters', async () => {
+    expect(await nameFor('a/b\\c<d>:e"f|g?h*i.dvizh')).toBe('cdefghi.dvizh');
+    expect(await nameFor('C:\\Users\\x\\My\u0000 Board\u001f\n\t.dvizh')).toBe('My Board.dvizh');
+    expect(await nameFor('  spaced.dvizh  ')).toBe('spaced.dvizh');
+  });
+
+  it('keeps characters just above the control range and non-BMP letters', async () => {
+    expect(await nameFor('\u0020a \u{1F600} \u00e9.dvizh')).toBe('a \u{1F600} \u00e9.dvizh');
+  });
+
+  it('falls back when nothing usable is left', async () => {
+    expect(await nameFor(undefined)).toBe('board.dvizh');
+    expect(await nameFor('')).toBe('board.dvizh');
+    expect(await nameFor('..')).toBe('board.dvizh');
+    expect(await nameFor('.')).toBe('board.dvizh');
+    expect(await nameFor('<>:"|?*\u0000')).toBe('board.dvizh');
+    expect(await nameFor('dir/')).toBe('board.dvizh');
+  });
+});
