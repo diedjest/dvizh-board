@@ -1,6 +1,11 @@
 /**
- * @dvizh/platform-web: Port adapters over IndexedDB/OPFS.
+ * @dvizh/platform-web: port adapters over IndexedDB (ARCHITECTURE.md section 16.3).
  *
- * Stub created by M00. Real implementation arrives in the milestone that owns this package.
+ * `createWebPlatform()` builds a `Platform` whose boards, settings, files and shell calls need
+ * nothing but a browser. Document data stays opaque bytes end to end, as on the desktop.
  */
-export const PACKAGE_NAME = '@dvizh/platform-web' as const;
+export { WebPlatformError } from './errors';
+export { createWebPlatform } from './platform';
+export type { WebPlatformOptions } from './platform';
+export type { BoardLocks } from './boards';
+export type { WorkerFactories } from './workers';

@@ -30,6 +30,7 @@
     "dependency-cruiser": "^18.7.0",
     "eslint": "^10.14.0",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "fake-indexeddb": "^6.2.7",
     "fast-check": "^4.10.2",
     "globals": "^17.14.0",
     "prettier": "^3.9.10",
