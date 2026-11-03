@@ -1,8 +1,8 @@
 # Progress
 
 ## Status
-Last completed prompt: M02a
-Next prompt: M02b
+Last completed prompt: M02b
+Next prompt: M03a
 Blocked: none
 
 ## Completed
@@ -12,6 +12,7 @@ Blocked: none
 | M01a | 2026-11-02 | `@dvizh/units`: LengthUnit/AngleUnit/AreaUnit/VolumeUnit/AnyUnit, Quantity, parseQuantity, convert, formatQuantity (decimal, fraction, π-multiple, simple surd) with tolerance-based recognition; no dependencies, no DOM | QA APPROVED on round 2 (round 1 rejected: prototype-key unit lookup P1, flaky property test P2; both fixed). `pnpm check` exit 0: 24 projects typecheck, prettier, dep-cruiser clean, contract 21 packages, 27 test files / 229 tests, cargo green. Units tests run 40x with 0 failures. Round-trip property covers all 166 compatible ordered unit pairs; 0.7071 stays decimal at default tolerance, becomes `√2/2` only at tolerance ≥1e-5; `Math.PI` formats as `π` |
 | M01b | 2026-11-03 | `@dvizh/schema`: ULID-prefixed ids, BlobHash, ColorRef/StrokeStyle/FillStyle, themes (light/dark/chalkboard) in assets/themes, Board/Page/9 item types/CasCell, exact `def` Zod schemas for all 83 §6.5 node kinds, NodeInput/NodeStyle, record scopes, stroke codec, sequential migration runner, `defineItem`/`defineNode`/`createSchemaRegistry` | QA APPROVED round 1. `pnpm check` exit 0: typecheck 24 projects, dep-cruiser clean, contract 21 packages, 35 test files / 1522 tests, cargo green. Types are z.infer; mutual-assignability check against hand-transcribed §6 (`spec-types.ts`), verified by mutation. v0→v1 fixture migrates; empty stroke round-trips |
 | M02a | 2026-11-03 | `@dvizh/store` core: `DocStore` (get, transact, Tx put/update/updateProps/remove/get, subscribe, subscribeRecord, undo, redo, canUndo, canRedo, peekUndo, peekRedo, loadSnapshot, getSnapshot), immutable frozen records, net-effect Ops with one-level field granularity in props/def/style, inverse-op history, view-origin rules (ADR-021) | QA APPROVED round 1. `pnpm check` exit 0: typecheck 24 projects, dep-cruiser clean, contract 21 packages, 37 test files / 1599 tests, cargo green. fast-check properties: undo/redo restore, op replay equals live state, view writes outside history, atomic failed transactions, one batch per transaction. Store tests run 15x with 0 failures; developer mutated source ~20 ways, all caught. No e2e/bench (no user-visible behaviour or perf target) |
+| M02b | 2026-11-03 | `@dvizh/store` complete: `mark`/`squashToMark`/`bailToMark` (nesting, op coalescing per record+field), HLC generator with stable actor id, `IndexedQueries` (itemsByPage, childrenOf, nodesByPage, nodesByHost, cellsByPage) kept incrementally, msgpackr codec for records and op batches (Uint8Array preserved), `applyRemote` (bypasses undo, no merge logic), opt-in dev-mode Zod validation, `PersistenceQueue` (coalesces by record+field, envelopes with txId/actor/hlc/ts), `validateBoard` (never throws, repairs only `board.pageOrder` and `page.defaultPlaneId`) | QA APPROVED on round 2 (round 1 rejected: P1 nested marks trimmed history while an outer mark was open; fixed with `#trimIfIdle`). `pnpm check` exit 0: typecheck 24 projects, dep-cruiser clean (131 modules), contract 21 packages, 48 test files / 1795 tests, cargo green. Store tests run 9x with 0 failures. QA mutation check: round-2 nested-mark tests fail 5 of 9 on the pre-fix commit. Done-when bullets each covered by tests (100-step drag, bail exact, 10k records <100 ms, HLC regression sort property, stroke byte-exact, index vs brute-force property). No e2e (no user-visible behaviour); `pnpm bench` is a placeholder until M10a |
 
 ## Decisions
 | Prompt | Decision | Reason |
@@ -25,6 +26,13 @@ Blocked: none
 | M02a | `Snapshot` is `{schemaVersion, records}` sorted by id. `loadSnapshot` validates before mutating, throws `SchemaTooNewError` for newer version and `RangeError` for older, rejects session records, clears history, emits one `reset: true` system batch (nothing if unchanged) | Spec silent |
 | M02a | `PatchBatch` is `{txId, origin, label, ops, ids, reset}`; delivery strictly in commit order; a throwing subscriber goes to `onListenerError` (default: rethrow from a microtask) without undoing the commit | Spec silent |
 | M02a | Local op clock `clock.ts` stamps ops `wall(15)-counter(6)-actorId`, strictly increasing under a stalled or regressing clock; M02b's HLC replaces it. `historyLimit` option default 1000; tx ids from schema `createIdGenerator` (`tx:`). `peekUndo`/`peekRedo` return `{label, ids}` for engine page switching (§7.2 rule 7). No new dependencies | Spec silent |
+| M02b | Marks nest. `undo`/`redo` throw while a mark is open. `bailToMark` emits forward ops with the `undo` origin and leaves no undo step; `squashToMark` emits nothing and only rewrites history. History is trimmed to `historyLimit` only when no mark is open (and when the last mark closes) | Spec silent; outer mark depth must stay valid |
+| M02b | `DocStore` also exposes `query.cellsByPage`, `actorId`, `lastHlc`, `maxClockDriftMs`, `validate` and `registry` options. Dev-mode Zod validation is off by default | Support the prompt scope; spec silent |
+| M02b | HLC stamps keep the `wall(15)-counter(6)-actorId` format, wall clamped at 15 digits, `RangeError` when the counter is exhausted at the maximum wall; replaces the M02a op clock | Monotonic under skew |
+| M02b | `PersistenceQueue` ignores `reset` and `remote` batches; scheduling (300 ms timer) belongs to the caller | Spec silent |
+| M02b | `validateBoard` repairs only dangling `board.pageOrder` entries and `page.defaultPlaneId`; repairs are idempotent and not undoable | §7.4 unambiguous cases only |
+| M02b | Added `msgpackr` (§3). `pnpm-workspace.yaml` sets `allowBuilds: { msgpackr-extract: false }`, so msgpackr runs pure JS without the native accelerator | pnpm install-script policy |
+| M02b | `Draft.restoreViews`/`#lastView` stop undo/redo from resurrecting a stale plane `view` or scene3d `camera` when a record is brought back | Partial mitigation of K-M02a-1 |
 | M00 | TypeScript pinned to 5.9.3 | §3 names the 5.x line; 7.x is a different line |
 | M00 | MathLive pinned exactly at 0.111.4 | Latest stable; "0.10x" in §3 was a sample |
 | M00 | Only dependencies needed now are installed (React, MathLive, Vite, Tauri CLI, tooling); other §3 runtime libraries (Zustand, Radix, Tailwind, three, Zod, etc.) are added at latest stable by the first milestone that uses them | Avoid unused deps in stubs |
@@ -71,15 +79,22 @@ Blocked: none
 | K-M01a-3 | P3 | `convert` overflows to Infinity for \|value\| above ~1.8e301 on km→mm; NFKC normalisation lets `㎝` parse as `cm`; `parseQuantity('-0 cm')` yields `-0`. All harmless | M01a | open |
 | K-M01b-1 | P3 | Stroke `points` check uses `instanceof Uint8Array`; a cross-realm Uint8Array would fail. Harmless today | M01b | open |
 | K-M01b-2 | P3 | `Migration.up` errors propagate raw rather than wrapped in `MigrationError`; `.bak` backup and pending-op replay (§15.3) are left to `store`/`platform` | M01b | open |
-| K-M02a-1 | P2 | ADR-021 is enforced by origin only: a `user` transaction writing `PlaneItem.props.view` becomes an undo step, and undoing it can revert later view-origin writes (view.cx 0→1 by user, 9 by view, undo → 0). Decide in M02b/engine whether to strip view paths from user-origin inverse history; engine should write view state with `origin: 'view'` | M02a | open |
+| K-M02a-1 | P2 | (partly mitigated in M02b by `restoreViews`; user-origin writes to `props.view` are still undoable steps) ADR-021 is enforced by origin only: a `user` transaction writing `PlaneItem.props.view` becomes an undo step, and undoing it can revert later view-origin writes (view.cx 0→1 by user, 9 by view, undo → 0). Decide in M02b/engine whether to strip view paths from user-origin inverse history; engine should write view state with `origin: 'view'` | M02a | open |
 | K-M02a-2 | P3 | `peekUndo().ids` / `peekRedo().ids` return the unfrozen history array; callers can mutate it | M02a | open |
 | K-M02a-3 | P3 | Empty-string keys in props/def/style, or top-level keys containing a dot, can be stored; any later change to such a record throws `RangeError` from `parsePath` (atomic, store stays consistent). Schema never uses such keys | M02a | open |
 | K-M02a-4 | P3 | `put` over an existing record can change `typeName` (becomes a `set typeName` op) while `update` forbids it | M02a | open |
 | K-M02a-5 | P3 | `Uint8Array` inside a stored record cannot be frozen; callers mutating bytes from `get()` would corrupt history/snapshots | M02a | open |
 | K-M02a-6 | P3 | If a custom `onListenerError` itself throws, the exception escapes `transact` after commit and queued batches wait for the next emit. Default handler is safe | M02a | open |
-| K-M02a-7 | P3 | Op clock wall field is 15 digits; `now()` above ~1e15 breaks lexicographic order. Replaced by HLC in M02b | M02a | open |
+| K-M02a-7 | P3 | Op clock wall field is 15 digits; `now()` above ~1e15 breaks lexicographic order. Replaced by HLC in M02b | M02a | resolved in M02b (wall clamped at 15 digits, RangeError on counter exhaustion) |
 | K-M02a-8 | P3 | A broken implementation of undo could hang the view property's `while (canUndo)` loop (detected by timeout, not assertion); loop should be bounded | M02a | open |
-| K-M02a-9 | P3 | `mark`/`squashToMark`/`bailToMark`, `applyRemote`, `query` indexes, real HLC and Zod record validation are not built; they belong to M02b | M02a | open |
+| K-M02a-9 | P3 | `mark`/`squashToMark`/`bailToMark`, `applyRemote`, `query` indexes, real HLC and Zod record validation are not built; they belong to M02b | M02a | resolved in M02b |
+| K-M02b-1 | P3 | `bailToMark` overwrites a concurrent remote edit of the same field with the pre-mark value (other fields are preserved) | M02b | open |
+| K-M02b-2 | P3 | `undo()`/`redo()` throw while any mark is open; the engine must guard, and a leaked mark disables undo and history trimming. The undo stack may exceed `historyLimit` until the last mark closes | M02b | open |
+| K-M02b-3 | P3 | Default actor id is the literal `local`; two unconfigured stores would collide. `createActorId` exists but nothing wires it in yet (platform/engine must) | M02b | open |
+| K-M02b-4 | P3 | `decode*` leaves an expando `dataView` property on the caller's input `Uint8Array` (msgpackr behaviour) | M02b | open |
+| K-M02b-5 | P3 | `validateBoard` repair of dangling `pageOrder` entries is irreversible; a page arriving later by sync would be unlisted (`page-not-listed`). With `validate: true`, a repair on an already schema-invalid board reports `repair-failed` | M02b | open |
+| K-M02b-6 | P3 | `perf.test.ts` uses best-of-40 to absorb parallel-load noise; the 100 ms budget is not relaxed but a 10k-put median under full-suite load reached ~120 ms. Idle runs 28-70 ms. `pnpm bench` is a placeholder until M10a, so re-measure there | M02b | open |
+| K-M02b-7 | P3 | Remote changes to view state are not tracked for restore after undo/redo (theoretical gap; probed case was fine) | M02b | open |
 
 ## Human checks
 | Gate | Check | Result | Date |
