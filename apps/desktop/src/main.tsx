@@ -14,3 +14,10 @@ mountApp(container, { platform: createTauriPlatform() });
 if (import.meta.env.DEV && import.meta.env['VITE_DVIZH_SMOKE'] === '1') {
   void import('./dev-smoke').then(({ startSmoke }) => startSmoke());
 }
+
+// Development only: the S4 spike and the kill-loop (`scripts/`) run jobs inside the real app. A job
+// runs only when the preferences hold a `devHarness` key, which the scripts write into a throwaway
+// data directory; a normal launch does nothing. Dropped from production bundles like the smoke path.
+if (import.meta.env.DEV) {
+  void import('./dev-harness').then(({ maybeRunHarness }) => maybeRunHarness());
+}

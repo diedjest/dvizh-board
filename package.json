@@ -21,7 +21,10 @@
     "e2e": "playwright test",
     "bench": "node bench/run.mjs",
     "dev:web": "pnpm --filter @dvizh/web dev",
-    "dev:desktop": "pnpm --filter @dvizh/desktop tauri dev"
+    "dev:desktop": "pnpm --filter @dvizh/desktop tauri dev",
+    "desktop:s4": "node scripts/spike-s4.mjs",
+    "desktop:kill-loop": "node scripts/kill-loop.mjs",
+    "desktop:roundtrip": "node scripts/desktop-roundtrip.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

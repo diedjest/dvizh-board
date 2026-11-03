@@ -24,7 +24,8 @@ type Job =
       readonly intervalMs: number;
       readonly compactAfterOps: number;
     }
-  | { readonly role: 'verify' };
+  | { readonly role: 'verify' }
+  | { readonly role: 'roundtrip' };
 
 function report(line: string): Promise<void> {
   return invoke('dev_report', { line });
@@ -33,7 +34,7 @@ function report(line: string): Promise<void> {
 function isJob(value: unknown): value is Job {
   if (typeof value !== 'object' || value === null) return false;
   const role = (value as { role?: unknown }).role;
-  return role === 's4' || role === 'edit' || role === 'verify';
+  return role === 's4' || role === 'edit' || role === 'verify' || role === 'roundtrip';
 }
 
 async function sha256Hex(data: Uint8Array): Promise<string> {
@@ -52,14 +53,28 @@ async function runS4(platform: Platform, job: Extract<Job, { role: 's4' }>): Pro
   const expected = await sha256Hex(data);
   const id = await platform.boards.create({ title: 'S4', schemaVersion: 1 });
   const session = await platform.boards.open(id);
+  // The longest gap between two 10 ms timer ticks shows how long the page was blocked.
+  let lastTick = performance.now();
+  let maxGap = 0;
+  const ticker = setInterval(() => {
+    const now = performance.now();
+    maxGap = Math.max(maxGap, now - lastTick);
+    lastTick = now;
+  }, 10);
   try {
     for (let round = 1; round <= job.repeat; round += 1) {
+      maxGap = 0;
+      lastTick = performance.now();
       const up0 = performance.now();
       await session.writeSnapshot(0, data);
       const up = performance.now() - up0;
+      const upGap = maxGap;
+      maxGap = 0;
+      lastTick = performance.now();
       const down0 = performance.now();
       const state = await session.loadState();
       const down = performance.now() - down0;
+      const downGap = maxGap;
       const intact =
         state.snapshot !== null &&
         state.snapshot.length === size &&
@@ -67,10 +82,12 @@ async function runS4(platform: Platform, job: Extract<Job, { role: 's4' }>): Pro
       const mb = size / (1024 * 1024);
       await report(
         `S4 round=${round} sizeMb=${mb} upMs=${up.toFixed(0)} upMBps=${(mb / (up / 1000)).toFixed(1)} ` +
-          `downMs=${down.toFixed(0)} downMBps=${(mb / (down / 1000)).toFixed(1)} intact=${intact}`,
+          `downMs=${down.toFixed(0)} downMBps=${(mb / (down / 1000)).toFixed(1)} ` +
+          `upBlockedMs=${upGap.toFixed(0)} downBlockedMs=${downGap.toFixed(0)} intact=${intact}`,
       );
     }
   } finally {
+    clearInterval(ticker);
     await session.close();
     await platform.boards.delete(id);
   }
@@ -132,6 +149,37 @@ async function runVerify(platform: Platform): Promise<void> {
   await report(`VERIFY-DONE boards=${boards.length} opened=${opened}`);
 }
 
+/** Create, edit, close, reopen, rename, delete through the library, on the real desktop storage. */
+async function runRoundtrip(platform: Platform): Promise<void> {
+  const library = new BoardLibrary(platform);
+  const fail = async (what: string): Promise<void> => report(`ROUNDTRIP ok=false what=${what}`);
+  const id = await library.create('Round trip');
+  const first = await library.open(id, { initialPageTitle: 'Page 1' });
+  const page = first.board.view.pages[0];
+  if (page === undefined) return fail('no first page');
+  first.board.dispatch({ type: 'page.rename', pageId: page.id, title: 'Edited' });
+  first.board.dispatch({ type: 'page.add', title: 'Second' });
+  await first.close();
+
+  const second = await library.open(id, { initialPageTitle: 'Page 1' });
+  const titles = second.board.view.pages.map((p) => p.title);
+  await second.close();
+  if (titles.join('|') !== 'Edited|Second') return fail(`pages after reopen: ${titles.join('|')}`);
+
+  await library.rename(id, 'Renamed');
+  const listed = (await library.list()).find((b) => b.id === id);
+  if (listed?.title !== 'Renamed') return fail(`title after rename: ${listed?.title ?? 'missing'}`);
+  const third = await library.open(id, { initialPageTitle: 'Page 1' });
+  const title = third.board.view.title;
+  await third.close();
+  if (title !== 'Renamed') return fail(`document title after rename: ${title}`);
+
+  await library.delete(id);
+  if ((await library.list()).some((b) => b.id === id))
+    return fail('board still listed after delete');
+  await report(`ROUNDTRIP ok=true pages=${titles.join('|')} title=${title}`);
+}
+
 /** Runs the job named in the preferences, if there is one. Never throws. */
 export async function maybeRunHarness(): Promise<void> {
   try {
@@ -141,7 +189,8 @@ export async function maybeRunHarness(): Promise<void> {
     if (!isJob(job)) return;
     if (job.role === 's4') await runS4(platform, job);
     else if (job.role === 'edit') await runEdit(platform, job);
-    else await runVerify(platform);
+    else if (job.role === 'verify') await runVerify(platform);
+    else await runRoundtrip(platform);
   } catch (error) {
     await report(`HARNESS-FAILED ${String(error)}`).catch(() => undefined);
   }
