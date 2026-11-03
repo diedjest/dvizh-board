@@ -1,6 +1,16 @@
 /**
  * @dvizh/geom2d: Primitives, intersections, tangents, projections, the SnapFeature data type.
  *
- * Stub created by M00. Real implementation arrives in the milestone that owns this package.
+ * So far: `Vec2`, `Rect` and `SnapFeature` (data only). The primitives arrive in their own milestone.
  */
-export const PACKAGE_NAME = '@dvizh/geom2d' as const;
+export type { Rect, Vec2 } from './vec2';
+export { SNAP_POINT_KINDS } from './snap-feature';
+export type {
+  SnapArcFeature,
+  SnapCircleFeature,
+  SnapFeature,
+  SnapLineFeature,
+  SnapPointFeature,
+  SnapPointKind,
+  SnapPolyFeature,
+} from './snap-feature';
