@@ -1,8 +1,8 @@
 # Progress
 
 ## Status
-Last completed prompt: M01b
-Next prompt: M02a
+Last completed prompt: M02a
+Next prompt: M02b
 Blocked: none
 
 ## Completed
@@ -11,10 +11,20 @@ Blocked: none
 | M00 | 2026-11-02 | Toolchain installed (Node 26.13, Rust 1.99.1 MSVC, VS Build Tools, pnpm 12.16.1 via Corepack); git repo; 21 package stubs + apps/web + apps/desktop (Tauri 2.12); ESLint, Prettier, Vitest, fast-check, Playwright, dependency-cruiser; CI workflow | QA APPROVED. Fresh clone: `pnpm install --frozen-lockfile` and `pnpm check` exit 0; e2e passes; dev:web and dev:desktop confirmed; schema→render, ui→three and `document` in a pure package each fail as required |
 | M01a | 2026-11-02 | `@dvizh/units`: LengthUnit/AngleUnit/AreaUnit/VolumeUnit/AnyUnit, Quantity, parseQuantity, convert, formatQuantity (decimal, fraction, π-multiple, simple surd) with tolerance-based recognition; no dependencies, no DOM | QA APPROVED on round 2 (round 1 rejected: prototype-key unit lookup P1, flaky property test P2; both fixed). `pnpm check` exit 0: 24 projects typecheck, prettier, dep-cruiser clean, contract 21 packages, 27 test files / 229 tests, cargo green. Units tests run 40x with 0 failures. Round-trip property covers all 166 compatible ordered unit pairs; 0.7071 stays decimal at default tolerance, becomes `√2/2` only at tolerance ≥1e-5; `Math.PI` formats as `π` |
 | M01b | 2026-11-03 | `@dvizh/schema`: ULID-prefixed ids, BlobHash, ColorRef/StrokeStyle/FillStyle, themes (light/dark/chalkboard) in assets/themes, Board/Page/9 item types/CasCell, exact `def` Zod schemas for all 83 §6.5 node kinds, NodeInput/NodeStyle, record scopes, stroke codec, sequential migration runner, `defineItem`/`defineNode`/`createSchemaRegistry` | QA APPROVED round 1. `pnpm check` exit 0: typecheck 24 projects, dep-cruiser clean, contract 21 packages, 35 test files / 1522 tests, cargo green. Types are z.infer; mutual-assignability check against hand-transcribed §6 (`spec-types.ts`), verified by mutation. v0→v1 fixture migrates; empty stroke round-trips |
+| M02a | 2026-11-03 | `@dvizh/store` core: `DocStore` (get, transact, Tx put/update/updateProps/remove/get, subscribe, subscribeRecord, undo, redo, canUndo, canRedo, peekUndo, peekRedo, loadSnapshot, getSnapshot), immutable frozen records, net-effect Ops with one-level field granularity in props/def/style, inverse-op history, view-origin rules (ADR-021) | QA APPROVED round 1. `pnpm check` exit 0: typecheck 24 projects, dep-cruiser clean, contract 21 packages, 37 test files / 1599 tests, cargo green. fast-check properties: undo/redo restore, op replay equals live state, view writes outside history, atomic failed transactions, one batch per transaction. Store tests run 15x with 0 failures; developer mutated source ~20 ways, all caught. No e2e/bench (no user-visible behaviour or perf target) |
 
 ## Decisions
 | Prompt | Decision | Reason |
 |---|---|---|
+| M02a | A transaction emits its net effect per record: `put` if it appeared, `remove` if it vanished, else one `set` per changed field (one level inside props/def/style). A put over an existing record becomes field `set` ops; a transaction with no net change emits nothing and creates no undo step. `set` with undefined val removes the field | Keeps undo from overwriting view-origin writes; spec silent on netting |
+| M02a | `set`/`remove` ops on a missing record are no-ops during undo/redo; local `update`/`updateProps` on a missing record throw `RecordNotFoundError`, `remove` of a missing record is a no-op | Stale undo must not throw |
+| M02a | `view`-origin transactions may only change `PlaneItem.props.view` and `Scene3DItem.props.camera`, else `ViewOriginError`. `view`, `system`, `migration` and no-op transactions never touch undo/redo stacks. Enforcement is by origin: user-origin writes to those fields are ordinary undoable edits | §7.2 rule 5 / ADR-021 are origin-based |
+| M02a | `transact` rejects reserved origins `undo` and `remote` (store entry points; `applyRemote` arrives in M02b). Nested `transact` joins the outer transaction; a different explicit origin throws | Spec silent |
+| M02a | Reads inside a transaction see its writes (`tx.get` added). `undo`, `redo`, `getSnapshot`, `loadSnapshot` throw inside a transaction; async callbacks rejected | Spec silent |
+| M02a | Store deep-copies and freezes inputs; `undefined` object fields dropped, `undefined` in arrays throws, `__proto__` key kept as plain data. `Uint8Array` is copied but cannot be frozen | Immutability |
+| M02a | `Snapshot` is `{schemaVersion, records}` sorted by id. `loadSnapshot` validates before mutating, throws `SchemaTooNewError` for newer version and `RangeError` for older, rejects session records, clears history, emits one `reset: true` system batch (nothing if unchanged) | Spec silent |
+| M02a | `PatchBatch` is `{txId, origin, label, ops, ids, reset}`; delivery strictly in commit order; a throwing subscriber goes to `onListenerError` (default: rethrow from a microtask) without undoing the commit | Spec silent |
+| M02a | Local op clock `clock.ts` stamps ops `wall(15)-counter(6)-actorId`, strictly increasing under a stalled or regressing clock; M02b's HLC replaces it. `historyLimit` option default 1000; tx ids from schema `createIdGenerator` (`tx:`). `peekUndo`/`peekRedo` return `{label, ids}` for engine page switching (§7.2 rule 7). No new dependencies | Spec silent |
 | M00 | TypeScript pinned to 5.9.3 | §3 names the 5.x line; 7.x is a different line |
 | M00 | MathLive pinned exactly at 0.111.4 | Latest stable; "0.10x" in §3 was a sample |
 | M00 | Only dependencies needed now are installed (React, MathLive, Vite, Tauri CLI, tooling); other §3 runtime libraries (Zustand, Radix, Tailwind, three, Zod, etc.) are added at latest stable by the first milestone that uses them | Avoid unused deps in stubs |
@@ -61,6 +71,15 @@ Blocked: none
 | K-M01a-3 | P3 | `convert` overflows to Infinity for \|value\| above ~1.8e301 on km→mm; NFKC normalisation lets `㎝` parse as `cm`; `parseQuantity('-0 cm')` yields `-0`. All harmless | M01a | open |
 | K-M01b-1 | P3 | Stroke `points` check uses `instanceof Uint8Array`; a cross-realm Uint8Array would fail. Harmless today | M01b | open |
 | K-M01b-2 | P3 | `Migration.up` errors propagate raw rather than wrapped in `MigrationError`; `.bak` backup and pending-op replay (§15.3) are left to `store`/`platform` | M01b | open |
+| K-M02a-1 | P2 | ADR-021 is enforced by origin only: a `user` transaction writing `PlaneItem.props.view` becomes an undo step, and undoing it can revert later view-origin writes (view.cx 0→1 by user, 9 by view, undo → 0). Decide in M02b/engine whether to strip view paths from user-origin inverse history; engine should write view state with `origin: 'view'` | M02a | open |
+| K-M02a-2 | P3 | `peekUndo().ids` / `peekRedo().ids` return the unfrozen history array; callers can mutate it | M02a | open |
+| K-M02a-3 | P3 | Empty-string keys in props/def/style, or top-level keys containing a dot, can be stored; any later change to such a record throws `RangeError` from `parsePath` (atomic, store stays consistent). Schema never uses such keys | M02a | open |
+| K-M02a-4 | P3 | `put` over an existing record can change `typeName` (becomes a `set typeName` op) while `update` forbids it | M02a | open |
+| K-M02a-5 | P3 | `Uint8Array` inside a stored record cannot be frozen; callers mutating bytes from `get()` would corrupt history/snapshots | M02a | open |
+| K-M02a-6 | P3 | If a custom `onListenerError` itself throws, the exception escapes `transact` after commit and queued batches wait for the next emit. Default handler is safe | M02a | open |
+| K-M02a-7 | P3 | Op clock wall field is 15 digits; `now()` above ~1e15 breaks lexicographic order. Replaced by HLC in M02b | M02a | open |
+| K-M02a-8 | P3 | A broken implementation of undo could hang the view property's `while (canUndo)` loop (detected by timeout, not assertion); loop should be bounded | M02a | open |
+| K-M02a-9 | P3 | `mark`/`squashToMark`/`bailToMark`, `applyRemote`, `query` indexes, real HLC and Zod record validation are not built; they belong to M02b | M02a | open |
 
 ## Human checks
 | Gate | Check | Result | Date |
