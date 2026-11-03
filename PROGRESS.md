@@ -1,8 +1,8 @@
 # Progress
 
 ## Status
-Last completed prompt: M03a
-Next prompt: M03b
+Last completed prompt: M03b
+Next prompt: M04a
 Blocked: none
 
 ## Completed
@@ -14,6 +14,7 @@ Blocked: none
 | M02a | 2026-11-03 | `@dvizh/store` core: `DocStore` (get, transact, Tx put/update/updateProps/remove/get, subscribe, subscribeRecord, undo, redo, canUndo, canRedo, peekUndo, peekRedo, loadSnapshot, getSnapshot), immutable frozen records, net-effect Ops with one-level field granularity in props/def/style, inverse-op history, view-origin rules (ADR-021) | QA APPROVED round 1. `pnpm check` exit 0: typecheck 24 projects, dep-cruiser clean, contract 21 packages, 37 test files / 1599 tests, cargo green. fast-check properties: undo/redo restore, op replay equals live state, view writes outside history, atomic failed transactions, one batch per transaction. Store tests run 15x with 0 failures; developer mutated source ~20 ways, all caught. No e2e/bench (no user-visible behaviour or perf target) |
 | M02b | 2026-11-03 | `@dvizh/store` complete: `mark`/`squashToMark`/`bailToMark` (nesting, op coalescing per record+field), HLC generator with stable actor id, `IndexedQueries` (itemsByPage, childrenOf, nodesByPage, nodesByHost, cellsByPage) kept incrementally, msgpackr codec for records and op batches (Uint8Array preserved), `applyRemote` (bypasses undo, no merge logic), opt-in dev-mode Zod validation, `PersistenceQueue` (coalesces by record+field, envelopes with txId/actor/hlc/ts), `validateBoard` (never throws, repairs only `board.pageOrder` and `page.defaultPlaneId`) | QA APPROVED on round 2 (round 1 rejected: P1 nested marks trimmed history while an outer mark was open; fixed with `#trimIfIdle`). `pnpm check` exit 0: typecheck 24 projects, dep-cruiser clean (131 modules), contract 21 packages, 48 test files / 1795 tests, cargo green. Store tests run 9x with 0 failures. QA mutation check: round-2 nested-mark tests fail 5 of 9 on the pre-fix commit. Done-when bullets each covered by tests (100-step drag, bail exact, 10k records <100 ms, HLC regression sort property, stroke byte-exact, index vs brute-force property). No e2e (no user-visible behaviour); `pnpm bench` is a placeholder until M10a |
 | M03a | 2026-11-03 | Desktop storage layer: `@dvizh/platform` §16.1 ports (no implementation); Rust rusqlite (bundled) with exact §15.1 schema and pragmas, all §16.2 commands plus those the ports need, session map with `spawn_blocking`, typed `{code,message}` errors, opaque file-handle allowlist; binary IPC via `tauri::ipc::Response` and raw bodies; `@dvizh/platform-tauri` implements the ports with one `decodeBinary` helper (ArrayBuffer, number arrays, base64); plugins single-instance, log, window-state, dialog (no fs/shell); `tauri.conf.json` with `useHttpsScheme`, exact §16.2 CSP, least-privilege capabilities; dev-only smoke path | QA APPROVED round 1 with 5 ignored findings; developer then fixed all five and QA's ignores were removed. `pnpm check` exit 0: 54 test files / 1879 tests, cargo 106 lib + 8 ipc + 28 qa_adversarial, 0 ignored, clippy `-D warnings` clean; `pnpm e2e` 5 passed. Smoke run in the real desktop app (dev, `http://127.0.0.1:1420`, and a production-protocol build at `https://tauri.localhost`): create, append 3 ops (1, 256, 70000 bytes), reload, byte-exact read-back, blob and snapshot byte-exact, `isSecureContext === true`, `SMOKE PASSED`. No MessagePack crate in `Cargo.lock`, enforced by `config_tests` |
+| M03b | 2026-11-03 | Persistence end to end. `platform-web`: IndexedDB `BoardRepository`/`BoardSession` (Web Locks per-board lock), settings, files (import/export `unsupported`), workers, ids. `engine`: `PersistenceManager` (300 ms batching, flush on blur/page switch/close, snapshot at close and past 5,000 ops, one write in flight with coalescing, retry with backoff), load = snapshot then op replay then migrations then `validateBoard`, newer-schema board opens read-only; `OpenBoard`, `BoardLibrary`. `ui`: `LibraryScreen` (list, create, open, rename, delete), `BoardScreen`, `t()` via i18next, colors via tokens. Desktop dev harness and `scripts/` (`desktop:s4`, `desktop:kill-loop`, `desktop:roundtrip`). Spike S4 passed (ADR-022) | QA APPROVED on round 2 (round 1 rejected: production `eslint-disable no-control-regex` in `files.ts`, fixed by code-point filter, old and new `safeName` agree on 475,255 inputs). `pnpm check` exit 0: 57 test files / 1999 tests, cargo 106 lib + 8 ipc + 28 qa_adversarial; `pnpm e2e` 13 passed. `pnpm desktop:kill-loop --runs 20`: 20/20 passed, every board opened, lost work (upper bound) max 351 ms, mean 189 ms (developer run: max 315 ms; QA seed 7: max 334 ms). `pnpm desktop:roundtrip`: `ROUNDTRIP ok=true pages=Edited\|Second title=Renamed`. QA also drove the real React UI in the Tauri window via WebView2 remote debugging: create, rename page, add page, reopen, kill and relaunch keeps edit, library rename and delete, no console errors. Replay equals snapshot after compaction: developer test plus QA fast-check properties (undo/redo, marks, bail, system writes, crash at every storage call) |
 
 ## Decisions
 | Prompt | Decision | Reason |
@@ -42,6 +43,10 @@ Blocked: none
 | M03a | Board files open hardened (untrusted schema off, defensive on); `verify_schema` compares stored `CREATE TABLE` text and rejects hidden columns, views, triggers, foreign tables. Writable `meta` keys limited to `title`, `schema_version`, `actor_id`, `thumbnail`, `session_state` | Imported boards are untrusted |
 | M03a | Non-constraint SQLite errors carry only the generic result-code text, never SQLite's detail text; staging files use random `.dvizh-<purpose>-<ULID>.tmp` names and only what the call created is removed | No absolute paths in errors; never touch user siblings |
 | M03a | `PlatformInfo.features` both `false` until the input pipeline exists; `platform-tauri` takes worker constructors from the app (`WorkerFactories`) | Worker entry points live in higher packages |
+| M03b | Added devDependencies `fake-indexeddb` (platform-web tests) and `i18next` (§3, used by `ui`) | Support the prompt scope |
+| M03b | Dev harness is driven by a `devHarness` key in the preferences of a throwaway `DVIZH_DATA_DIR`; wired in `apps/desktop/src/main.tsx` behind `import.meta.env.DEV` and absent from production bundle | Automate desktop checks without a GUI driver |
+| M03b | Migrations run on load after pending ops are folded in under the old schema version; `PersistenceManager.beforeMigratedWrite` hook exists for the §15.3 `.bak` copy (default no-op, no port offers a backup yet) | Spec silent on ordering |
+| M03b | Kill-loop "lost work" is measured against the time the killed process was seen to exit, so it is an upper bound; the script also checks each recovered board is a prefix of the edit sequence | Honest measurement |
 | M00 | TypeScript pinned to 5.9.3 | §3 names the 5.x line; 7.x is a different line |
 | M00 | MathLive pinned exactly at 0.111.4 | Latest stable; "0.10x" in §3 was a sample |
 | M00 | Only dependencies needed now are installed (React, MathLive, Vite, Tauri CLI, tooling); other §3 runtime libraries (Zustand, Radix, Tailwind, three, Zod, etc.) are added at latest stable by the first milestone that uses them | Avoid unused deps in stubs |
@@ -76,12 +81,13 @@ Blocked: none
 ## Spike results
 | Spike | Result | Consequence |
 |---|---|---|
+| S4 | Real desktop app, debug build, Windows 11, 50 MB snapshot, 5 rounds, SHA-256 identical both ways (`pnpm desktop:s4`). Write via `writeSnapshot` averaged 854 ms (60 MB/s, includes SQLite write; first round 1145 ms, later 771-793 ms); read via `loadState` averaged 564 ms (89 MB/s, 537-588 ms). Page stayed responsive: longest gap between 10 ms timer ticks 46-49 ms during write, 11 ms during read. QA re-run: up 901-1032 ms, down 534-536 ms, page blocked at most 61 ms | Adequate: raw binary IPC kept, no chunked fallback (ADR-022). Re-measure on a release build if snapshots grow |
 
 ## Known issues
 | ID | Severity | Description | Found in | Status |
 |---|---|---|---|---|
 | K-M00-1 | P2 | `tauri.conf.json` differs from §16.2 essentials (strict CSP, 1440x900, `useHttpsScheme: true`). Origin must not change later, so M03 must fix and record it | M00 | resolved in M03a (CSP exact, 1440x900, `useHttpsScheme`, secure origin confirmed at runtime) |
-| K-M00-2 | P3 | `packages/ui/src/Placeholder.tsx` hardcodes strings; `t()` arrives with the UI shell milestone | M00 | open |
+| K-M00-2 | P3 | `packages/ui/src/Placeholder.tsx` hardcodes strings; `t()` arrives with the UI shell milestone | M00 | resolved in M03b (Placeholder deleted; UI strings go through `t()`) |
 | K-M00-3 | P3 | Rule 4 import restrictions match `node_modules/<module>/` paths; re-check when `three` and `@types/three` are installed (M21) | M00 | open |
 | K-M01a-1 | P3 | `formatNumber` returns literal `NaN`, `∞`, `-∞` strings that bypass `t()`; handle in the UI milestone | M01a | open |
 | K-M01a-2 | P3 | `packages/units/test/format.test.ts` ~288-290: surd round-trip tolerance was loosened to `1e-9 + 1e-12`; could be tightened to a few ulps | M01a | open |
@@ -111,6 +117,14 @@ Blocked: none
 | K-M03a-5 | P3 | `Sessions::close` may drop the last `Arc<Connection>` on an async runtime thread, doing the blocking close and checkpoint there | M03a | open |
 | K-M03a-6 | P3 | `export` onto the live board's own path is not guarded (fails on Windows) | M03a | open |
 | K-M03a-7 | P3 | `dev-smoke.ts`/`smoke.ts` diagnostic strings bypass `t()`; dev-only, absent from the production bundle. `@dvizh/platform` has two small runtime exports (`PLATFORM_ERROR_CODES`, `isPlatformErrorCode`) | M03a | open |
+| K-M03b-1 | P2 | The HLC high-water mark is lost across compaction: `lastHlc` comes only from the op tail, which is empty after a closing snapshot, so a reopen with the clock stepped back can stamp an HLC below earlier ops. Harmless for local replay (ordered by `seq`) but matters for sync; persist the high-water mark (e.g. in meta/snapshot) before sync work | M03b | open |
+| K-M03b-2 | P3 | `close()` rejects and the session is closed even when the final write failed; the UI returns to the library with a notice and unsaved edits are lost. Keeping the board open or retrying is safer | M03b | open |
+| K-M03b-3 | P3 | An edit committed after `close()` is called but before the drain microtask is missing from the op log yet present in the closing snapshot. UI disables edits while closing, so not reachable today | M03b | open |
+| K-M03b-4 | P3 | Web `pagehide`/`beforeunload` flush is best effort; the loss bound on web relies on the 300 ms timer. Web `importFile`/`exportFile` return `unsupported` (§16.3 Phase 1) | M03b | open |
+| K-M03b-5 | P3 | Library `rename` opens a session, so it fails with busy while the board is open in another window | M03b | open |
+| K-M03b-6 | P3 | The `.bak` backup before the first migrated write (§15.3) is a hook only (`beforeMigratedWrite`) | M03b | open |
+| K-M03b-7 | P3 | Kill-loop and S4 numbers come from a debug build run by hand/script, not by `pnpm check`; kill-loop loss varies run to run (29-351 ms observed). Desktop GUI click-through was done by QA via WebView2 remote debugging, not by the owner | M03b | open |
+| K-M03b-8 | P3 | Web `safeName` does not neutralise Windows reserved device names or trailing dots; it only suggests a download name, and the previous regex had the same gap | M03b | open |
 
 ## Human checks
 | Gate | Check | Result | Date |

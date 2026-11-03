@@ -21,7 +21,10 @@
     "e2e": "playwright test",
     "bench": "node bench/run.mjs",
     "dev:web": "pnpm --filter @dvizh/web dev",
-    "dev:desktop": "pnpm --filter @dvizh/desktop tauri dev"
+    "dev:desktop": "pnpm --filter @dvizh/desktop tauri dev",
+    "desktop:s4": "node scripts/spike-s4.mjs",
+    "desktop:kill-loop": "node scripts/kill-loop.mjs",
+    "desktop:roundtrip": "node scripts/desktop-roundtrip.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -30,6 +33,7 @@
     "dependency-cruiser": "^18.7.0",
     "eslint": "^10.14.0",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "fake-indexeddb": "^6.2.7",
     "fast-check": "^4.10.2",
     "globals": "^17.14.0",
     "prettier": "^3.9.10",

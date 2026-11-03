@@ -137,6 +137,7 @@ Each row is binding until superseded. Changes append a new row; existing rows ar
 | ADR-019 | **Math graph runs on the main thread; plot sampling runs in workers** | Everything in workers | Geometry must update synchronously with the pointer. Only sampling is expensive, and it is cancellable |
 | ADR-020 | **Drawing contracts live in a pure `@dvizh/draw` package** | Node drawers in `render`; `graph` depending on `render` | Node kinds and item definitions both draw. A shared interface package below them keeps "add a kind in one place" true without a dependency cycle |
 | ADR-021 | **View state is persisted but not undoable** (`origin: 'view'`) | Undoable camera changes; device-local view | Reopening a board should restore each plane and 3D scene as left, but Ctrl+Z must not step through pan and orbit gestures |
+| ADR-022 | **Spike S4 passed: raw IPC carries a 50 MB snapshot; no chunked fallback** | Rust streaming chunks over a Tauri channel | Measured in the real desktop app (debug build, Windows 11): 50 MB written through `writeSnapshot` in 854 ms on average (60 MB/s, includes the SQLite write) and read through `loadState` in 564 ms (89 MB/s), 5 rounds, SHA-256 identical both ways. The page stayed responsive: the longest gap between 10 ms timer ticks was 49 ms up and 11 ms down. Re-measure on a release build if snapshots grow beyond this size |
 
 ---
 

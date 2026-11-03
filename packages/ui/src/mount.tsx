@@ -1,20 +1,27 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Placeholder } from './Placeholder';
+import type { Platform } from '@dvizh/platform';
+import { App } from './App';
+import './ui.css';
 
 export interface MountedApp {
   unmount(): void;
+}
+
+export interface MountOptions {
+  /** The host's platform, or a promise of it (the desktop builds its platform asynchronously). */
+  readonly platform: Platform | Promise<Platform>;
 }
 
 /**
  * Mounts the React application into `container`. Composition roots (`apps/*`) call this
  * instead of importing React themselves (§5.1 rule 4: only `ui` imports `react`).
  */
-export function mountApp(container: HTMLElement): MountedApp {
+export function mountApp(container: HTMLElement, options: MountOptions): MountedApp {
   const root = createRoot(container);
   root.render(
     <StrictMode>
-      <Placeholder />
+      <App platform={options.platform} lifecycle={{ window, document }} />
     </StrictMode>,
   );
   return { unmount: () => root.unmount() };

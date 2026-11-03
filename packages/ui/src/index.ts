@@ -1,8 +1,9 @@
 /**
  * @dvizh/ui: React app: toolbars, panels, algebra, CAS, dialogs.
  *
- * Stub created by M00. Real implementation arrives in the milestone that owns this package.
+ * So far: the shell that switches between the board library and an open board.
  */
-export const PACKAGE_NAME = '@dvizh/ui' as const;
-
 export { mountApp } from './mount';
+export type { MountedApp, MountOptions } from './mount';
+export { t } from './i18n';
+export type { MessageKey } from './i18n';

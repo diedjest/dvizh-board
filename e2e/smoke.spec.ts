@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('apps/web shows the placeholder window without errors', async ({ page }) => {
+test('apps/web shows the board library without errors', async ({ page }) => {
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
   page.on('console', (message) => {
@@ -11,6 +11,6 @@ test('apps/web shows the placeholder window without errors', async ({ page }) =>
 
   await expect(page).toHaveTitle('Dvizh Board');
   await expect(page.getByRole('heading', { level: 1, name: 'Dvizh Board' })).toBeVisible();
-  await expect(page.getByTestId('app-placeholder')).toBeVisible();
+  await expect(page.getByTestId('library')).toBeVisible();
   expect(problems).toEqual([]);
 });
