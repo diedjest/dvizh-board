@@ -358,7 +358,7 @@ export class DocStore {
         this.#undo.push({ label: mark.label, inverse, ids: idsOf(inverse) });
       }
     }
-    this.#trim(this.#undo);
+    this.#trimIfIdle();
   }
 
   /**
@@ -372,7 +372,7 @@ export class DocStore {
     const mark = this.#closeMark(id);
     const group = this.#undo.splice(mark.depth);
     this.#redo = mark.redo;
-    this.#trim(this.#undo);
+    this.#trimIfIdle();
     if (group.length === 0) return;
 
     const draft = this.#revert(group);
@@ -664,6 +664,11 @@ export class DocStore {
     stack.push({ label, inverse: settled.inverse, ids: idsOf(settled.inverse) });
     // An open interaction needs every step back to its mark, so trimming waits for it to close.
     if (this.#marks.size === 0) this.#trim(stack);
+  }
+
+  /** Trims the undo stack, unless an outer interaction is still open and needs its depth intact. */
+  #trimIfIdle(): void {
+    if (this.#marks.size === 0) this.#trim(this.#undo);
   }
 
   #trim(stack: HistoryEntry[]): void {
