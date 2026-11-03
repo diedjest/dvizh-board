@@ -1,0 +1,25 @@
+{
+  "name": "chalkboard",
+  "dark": true,
+  "colors": {
+    "ink.default": "#F4F1E8FF",
+    "ink.red": "#FF8A80FF",
+    "ink.blue": "#8EC9F5FF",
+    "ink.green": "#A5E6A0FF",
+    "ink.orange": "#FFC078FF",
+    "ink.purple": "#D8B4F0FF",
+    "highlight.yellow": "#F7E36DFF",
+    "highlight.green": "#8CE0A0FF",
+    "highlight.pink": "#F4A6C8FF",
+    "plot.1": "#8EC9F5FF",
+    "plot.2": "#FF9A8FFF",
+    "plot.3": "#A5E6A0FF",
+    "plot.4": "#D8B4F0FF",
+    "plot.5": "#FFC078FF",
+    "plot.6": "#8FE3D8FF"
+  },
+  "background": {
+    "paper": "#2A3B33FF",
+    "pattern": "#4A5F55FF"
+  }
+}

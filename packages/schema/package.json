@@ -9,6 +9,8 @@
   },
   "types": "./src/index.ts",
   "dependencies": {
-    "@dvizh/units": "workspace:*"
+    "@dvizh/units": "workspace:*",
+    "ulid": "^3.0.2",
+    "zod": "^4.6.7"
   }
 }
