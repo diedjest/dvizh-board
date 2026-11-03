@@ -1,6 +1,22 @@
 /**
- * @dvizh/store: DocStore, transactions, patches, undo, HLC, op log, query helpers.
+ * @dvizh/store: the document store. All document writes go through `DocStore.transact`.
  *
- * Stub created by M00. Real implementation arrives in the milestone that owns this package.
+ * Pure: no DOM, no I/O.
  */
-export const PACKAGE_NAME = '@dvizh/store' as const;
+export { DocStore } from './doc-store';
+export type { DocStoreOptions } from './doc-store';
+export { RecordNotFoundError, ViewOriginError } from './draft';
+export type {
+  DocRecord,
+  FieldPath,
+  HistoryPeek,
+  Hlc,
+  Op,
+  PatchBatch,
+  ShallowPatch,
+  Snapshot,
+  Tx,
+  TxOptions,
+  TxOrigin,
+  Unsubscribe,
+} from './types';
