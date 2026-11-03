@@ -15,6 +15,7 @@
     "@dvizh/io": "workspace:*",
     "@dvizh/platform": "workspace:*",
     "@dvizh/schema": "workspace:*",
+    "i18next": "^26.7.1",
     "mathlive": "0.111.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

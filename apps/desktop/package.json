@@ -9,6 +9,7 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@dvizh/engine": "workspace:*",
     "@dvizh/platform": "workspace:*",
     "@dvizh/platform-tauri": "workspace:*",
     "@dvizh/ui": "workspace:*",

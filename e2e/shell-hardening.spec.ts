@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('apps/web placeholder hardening', () => {
+test.describe('apps/web shell hardening', () => {
   test('is local-first: every request stays on the dev origin and none fail', async ({
     page,
     baseURL,
@@ -19,7 +19,7 @@ test.describe('apps/web placeholder hardening', () => {
     });
 
     await page.goto('/', { waitUntil: 'networkidle' });
-    await expect(page.getByTestId('app-placeholder')).toBeVisible();
+    await expect(page.getByTestId('library')).toBeVisible();
 
     expect(foreign).toEqual([]);
     expect(failed).toEqual([]);
@@ -56,7 +56,7 @@ test.describe('apps/web placeholder hardening', () => {
     });
     await page.goto('/');
     await page.reload();
-    await expect(page.getByTestId('app-placeholder')).toBeVisible();
+    await expect(page.getByTestId('library')).toBeVisible();
     expect(problems).toEqual([]);
   });
 });

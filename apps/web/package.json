@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@dvizh/platform-web": "workspace:*",
     "@dvizh/ui": "workspace:*"
   },
   "devDependencies": {
