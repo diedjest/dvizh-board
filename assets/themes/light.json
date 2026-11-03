@@ -1,0 +1,25 @@
+{
+  "name": "light",
+  "dark": false,
+  "colors": {
+    "ink.default": "#1B1B1FFF",
+    "ink.red": "#E03131FF",
+    "ink.blue": "#1971C2FF",
+    "ink.green": "#2F9E44FF",
+    "ink.orange": "#E8590CFF",
+    "ink.purple": "#9C36B5FF",
+    "highlight.yellow": "#FFD43BFF",
+    "highlight.green": "#69DB7CFF",
+    "highlight.pink": "#F783ACFF",
+    "plot.1": "#2563EBFF",
+    "plot.2": "#DC2626FF",
+    "plot.3": "#16A34AFF",
+    "plot.4": "#9333EAFF",
+    "plot.5": "#EA580CFF",
+    "plot.6": "#0891B2FF"
+  },
+  "background": {
+    "paper": "#FFFFFFFF",
+    "pattern": "#C9CED6FF"
+  }
+}
