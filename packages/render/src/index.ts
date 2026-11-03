@@ -1,6 +1,53 @@
 /**
  * @dvizh/render: Backends, camera math, layers, tiles, item drawers, ItemDef registry.
  *
- * Stub created by M00. Real implementation arrives in the milestone that owns this package.
+ * So far: the render foundation (M04a). `Camera`, the on-demand `FrameScheduler`, the `LayerManager`
+ * for L0 to L6, `Canvas2DBackend`, device-pixel-ratio handling, `StaticLayer` with a direct culled
+ * implementation, and `RenderCore` which wires them to a container. Tiles, item drawers and the
+ * `ItemDef` registry arrive in later milestones.
  */
-export const PACKAGE_NAME = '@dvizh/render' as const;
+export { Camera, DEFAULT_CAMERA, MAX_ZOOM, MIN_ZOOM, clampZoom } from './camera';
+export type { CameraState } from './camera';
+export { Canvas2DBackend } from './canvas2d-backend';
+export type { Canvas2DBackendOptions, Canvas2DContext } from './canvas2d-backend';
+export { RenderCore } from './core';
+export type { RenderCoreOptions } from './core';
+export { DirtyTracker, LAYER_IDS } from './dirty';
+export type { LayerId } from './dirty';
+export { LayerManager } from './layers';
+export type {
+  CanvasDrawer,
+  CanvasDrawerLayer,
+  CanvasPaint,
+  HostLayer,
+  HostPaint,
+  HostSync,
+  LayerManagerOptions,
+} from './layers';
+export { measure, observeSize } from './resize';
+export type { SizeListener, SizeSample } from './resize';
+export { FRAME_PHASES, FrameScheduler, browserFrameHost } from './scheduler';
+export type {
+  FrameHost,
+  FrameInfo,
+  FramePhase,
+  FrameSchedulerOptions,
+  PhaseHandler,
+  RasterHandler,
+  SchedulerErrorSite,
+} from './scheduler';
+export { DirectStaticLayer, rectsIntersect } from './static-layer';
+export type {
+  DirectStaticLayerOptions,
+  StaticContentSource,
+  StaticDrawable,
+  StaticLayer,
+} from './static-layer';
+export {
+  MAX_CANVAS_PIXELS,
+  MAX_CANVAS_SIDE,
+  MAX_DPR,
+  computeViewport,
+  sameViewport,
+} from './viewport';
+export type { DevicePixelSize, Viewport } from './viewport';

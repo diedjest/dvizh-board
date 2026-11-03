@@ -239,9 +239,18 @@ importers:
 
   apps/web:
     dependencies:
+      '@dvizh/draw':
+        specifier: workspace:*
+        version: link:../../packages/draw
       '@dvizh/platform-web':
         specifier: workspace:*
         version: link:../../packages/platform-web
+      '@dvizh/render':
+        specifier: workspace:*
+        version: link:../../packages/render
+      '@dvizh/schema':
+        specifier: workspace:*
+        version: link:../../packages/schema
       '@dvizh/ui':
         specifier: workspace:*
         version: link:../../packages/ui
