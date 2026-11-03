@@ -1,8 +1,8 @@
 # Progress
 
 ## Status
-Last completed prompt: M02b
-Next prompt: M03a
+Last completed prompt: M03a
+Next prompt: M03b
 Blocked: none
 
 ## Completed
@@ -13,6 +13,7 @@ Blocked: none
 | M01b | 2026-11-03 | `@dvizh/schema`: ULID-prefixed ids, BlobHash, ColorRef/StrokeStyle/FillStyle, themes (light/dark/chalkboard) in assets/themes, Board/Page/9 item types/CasCell, exact `def` Zod schemas for all 83 §6.5 node kinds, NodeInput/NodeStyle, record scopes, stroke codec, sequential migration runner, `defineItem`/`defineNode`/`createSchemaRegistry` | QA APPROVED round 1. `pnpm check` exit 0: typecheck 24 projects, dep-cruiser clean, contract 21 packages, 35 test files / 1522 tests, cargo green. Types are z.infer; mutual-assignability check against hand-transcribed §6 (`spec-types.ts`), verified by mutation. v0→v1 fixture migrates; empty stroke round-trips |
 | M02a | 2026-11-03 | `@dvizh/store` core: `DocStore` (get, transact, Tx put/update/updateProps/remove/get, subscribe, subscribeRecord, undo, redo, canUndo, canRedo, peekUndo, peekRedo, loadSnapshot, getSnapshot), immutable frozen records, net-effect Ops with one-level field granularity in props/def/style, inverse-op history, view-origin rules (ADR-021) | QA APPROVED round 1. `pnpm check` exit 0: typecheck 24 projects, dep-cruiser clean, contract 21 packages, 37 test files / 1599 tests, cargo green. fast-check properties: undo/redo restore, op replay equals live state, view writes outside history, atomic failed transactions, one batch per transaction. Store tests run 15x with 0 failures; developer mutated source ~20 ways, all caught. No e2e/bench (no user-visible behaviour or perf target) |
 | M02b | 2026-11-03 | `@dvizh/store` complete: `mark`/`squashToMark`/`bailToMark` (nesting, op coalescing per record+field), HLC generator with stable actor id, `IndexedQueries` (itemsByPage, childrenOf, nodesByPage, nodesByHost, cellsByPage) kept incrementally, msgpackr codec for records and op batches (Uint8Array preserved), `applyRemote` (bypasses undo, no merge logic), opt-in dev-mode Zod validation, `PersistenceQueue` (coalesces by record+field, envelopes with txId/actor/hlc/ts), `validateBoard` (never throws, repairs only `board.pageOrder` and `page.defaultPlaneId`) | QA APPROVED on round 2 (round 1 rejected: P1 nested marks trimmed history while an outer mark was open; fixed with `#trimIfIdle`). `pnpm check` exit 0: typecheck 24 projects, dep-cruiser clean (131 modules), contract 21 packages, 48 test files / 1795 tests, cargo green. Store tests run 9x with 0 failures. QA mutation check: round-2 nested-mark tests fail 5 of 9 on the pre-fix commit. Done-when bullets each covered by tests (100-step drag, bail exact, 10k records <100 ms, HLC regression sort property, stroke byte-exact, index vs brute-force property). No e2e (no user-visible behaviour); `pnpm bench` is a placeholder until M10a |
+| M03a | 2026-11-03 | Desktop storage layer: `@dvizh/platform` §16.1 ports (no implementation); Rust rusqlite (bundled) with exact §15.1 schema and pragmas, all §16.2 commands plus those the ports need, session map with `spawn_blocking`, typed `{code,message}` errors, opaque file-handle allowlist; binary IPC via `tauri::ipc::Response` and raw bodies; `@dvizh/platform-tauri` implements the ports with one `decodeBinary` helper (ArrayBuffer, number arrays, base64); plugins single-instance, log, window-state, dialog (no fs/shell); `tauri.conf.json` with `useHttpsScheme`, exact §16.2 CSP, least-privilege capabilities; dev-only smoke path | QA APPROVED round 1 with 5 ignored findings; developer then fixed all five and QA's ignores were removed. `pnpm check` exit 0: 54 test files / 1879 tests, cargo 106 lib + 8 ipc + 28 qa_adversarial, 0 ignored, clippy `-D warnings` clean; `pnpm e2e` 5 passed. Smoke run in the real desktop app (dev, `http://127.0.0.1:1420`, and a production-protocol build at `https://tauri.localhost`): create, append 3 ops (1, 256, 70000 bytes), reload, byte-exact read-back, blob and snapshot byte-exact, `isSecureContext === true`, `SMOKE PASSED`. No MessagePack crate in `Cargo.lock`, enforced by `config_tests` |
 
 ## Decisions
 | Prompt | Decision | Reason |
@@ -33,6 +34,14 @@ Blocked: none
 | M02b | `validateBoard` repairs only dangling `board.pageOrder` entries and `page.defaultPlaneId`; repairs are idempotent and not undoable | §7.4 unambiguous cases only |
 | M02b | Added `msgpackr` (§3). `pnpm-workspace.yaml` sets `allowBuilds: { msgpackr-extract: false }`, so msgpackr runs pure JS without the native accelerator | pnpm install-script policy |
 | M02b | `Draft.restoreViews`/`#lastView` stop undo/redo from resurrecting a stale plane `view` or scene3d `camera` when a record is brought back | Partial mitigation of K-M02a-1 |
+| M03a | Binary commands pass non-binary arguments as `x-dvizh-*` request headers (1-300 visible ASCII chars); multi-part results use a length-prefixed frame, golden-vector tested on both sides | Raw bodies carry only bytes (ADR-013) |
+| M03a | `blob_get` and `settings_read` answer `[0]` for absent and `[1, ...bytes]` for present | Presence flag keeps empty blobs distinct from missing |
+| M03a | Extra commands beyond the §16.2 list: `session_unsynced_ops`, `session_mark_synced`, `file_pick_open`, `file_pick_save`, `app_info`, `shell_set_title`, and a debug-only `dev_report` | Required by §16.1 ports and the smoke path |
+| M03a | `build.rs` generates one `allow-<cmd>` permission per command; the capability grants only those, no `fs`/`shell`/`core` permissions | Least privilege |
+| M03a | Debug builds honour `DVIZH_DATA_DIR`; page load clears the session map and file handles | Dev and tests never touch real boards; reload hygiene |
+| M03a | Board files open hardened (untrusted schema off, defensive on); `verify_schema` compares stored `CREATE TABLE` text and rejects hidden columns, views, triggers, foreign tables. Writable `meta` keys limited to `title`, `schema_version`, `actor_id`, `thumbnail`, `session_state` | Imported boards are untrusted |
+| M03a | Non-constraint SQLite errors carry only the generic result-code text, never SQLite's detail text; staging files use random `.dvizh-<purpose>-<ULID>.tmp` names and only what the call created is removed | No absolute paths in errors; never touch user siblings |
+| M03a | `PlatformInfo.features` both `false` until the input pipeline exists; `platform-tauri` takes worker constructors from the app (`WorkerFactories`) | Worker entry points live in higher packages |
 | M00 | TypeScript pinned to 5.9.3 | §3 names the 5.x line; 7.x is a different line |
 | M00 | MathLive pinned exactly at 0.111.4 | Latest stable; "0.10x" in §3 was a sample |
 | M00 | Only dependencies needed now are installed (React, MathLive, Vite, Tauri CLI, tooling); other §3 runtime libraries (Zustand, Radix, Tailwind, three, Zod, etc.) are added at latest stable by the first milestone that uses them | Avoid unused deps in stubs |
@@ -71,7 +80,7 @@ Blocked: none
 ## Known issues
 | ID | Severity | Description | Found in | Status |
 |---|---|---|---|---|
-| K-M00-1 | P2 | `tauri.conf.json` differs from §16.2 essentials (strict CSP, 1440x900, `useHttpsScheme: true`). Origin must not change later, so M03 must fix and record it | M00 | open |
+| K-M00-1 | P2 | `tauri.conf.json` differs from §16.2 essentials (strict CSP, 1440x900, `useHttpsScheme: true`). Origin must not change later, so M03 must fix and record it | M00 | resolved in M03a (CSP exact, 1440x900, `useHttpsScheme`, secure origin confirmed at runtime) |
 | K-M00-2 | P3 | `packages/ui/src/Placeholder.tsx` hardcodes strings; `t()` arrives with the UI shell milestone | M00 | open |
 | K-M00-3 | P3 | Rule 4 import restrictions match `node_modules/<module>/` paths; re-check when `three` and `@types/three` are installed (M21) | M00 | open |
 | K-M01a-1 | P3 | `formatNumber` returns literal `NaN`, `∞`, `-∞` strings that bypass `t()`; handle in the UI milestone | M01a | open |
@@ -95,6 +104,13 @@ Blocked: none
 | K-M02b-5 | P3 | `validateBoard` repair of dangling `pageOrder` entries is irreversible; a page arriving later by sync would be unlisted (`page-not-listed`). With `validate: true`, a repair on an already schema-invalid board reports `repair-failed` | M02b | open |
 | K-M02b-6 | P3 | `perf.test.ts` uses best-of-40 to absorb parallel-load noise; the 100 ms budget is not relaxed but a 10k-put median under full-suite load reached ~120 ms. Idle runs 28-70 ms. `pnpm bench` is a placeholder until M10a, so re-measure there | M02b | open |
 | K-M02b-7 | P3 | Remote changes to view state are not tracked for restore after undo/redo (theoretical gap; probed case was fine) | M02b | open |
+| K-M03a-1 | P3 | `.dvizh` file association and the `updater` plugin (§16.2) are not done; they belong with bundling (`bundle.active` is false) or a later prompt | M03a | open |
+| K-M03a-2 | P3 | The GUI smoke runs only by hand (`VITE_DVIZH_SMOKE=1 pnpm dev:desktop`); `pnpm check` does not launch the desktop app. Its logic and the same round trip are covered by unit and mock-runtime IPC tests. The `custom-protocol` feature is absent from `Cargo.toml`, so a production-origin run needs it added by the packaging milestone | M03a | open |
+| K-M03a-3 | P3 | `session_load` returns `too_large` above 1,048,575 post-snapshot ops (`MAX_PARTS`), with no pagination; the engine compacts at 5,000 ops | M03a | open |
+| K-M03a-4 | P3 | The number-array/JSON body path (Android) parses the whole body before the size limit is checked | M03a | open |
+| K-M03a-5 | P3 | `Sessions::close` may drop the last `Arc<Connection>` on an async runtime thread, doing the blocking close and checkpoint there | M03a | open |
+| K-M03a-6 | P3 | `export` onto the live board's own path is not guarded (fails on Windows) | M03a | open |
+| K-M03a-7 | P3 | `dev-smoke.ts`/`smoke.ts` diagnostic strings bypass `t()`; dev-only, absent from the production bundle. `@dvizh/platform` has two small runtime exports (`PLATFORM_ERROR_CODES`, `isPlatformErrorCode`) | M03a | open |
 
 ## Human checks
 | Gate | Check | Result | Date |

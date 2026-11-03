@@ -1,7 +1,33 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capabilities for the main window",
+  "description": "The main window may call the Dvizh storage and shell commands and nothing else: no fs, shell, or core plugin permissions",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": [
+    "allow-board-list",
+    "allow-board-create",
+    "allow-board-delete",
+    "allow-board-duplicate",
+    "allow-board-import",
+    "allow-board-export",
+    "allow-session-open",
+    "allow-session-close",
+    "allow-session-load",
+    "allow-session-append-ops",
+    "allow-session-write-snapshot",
+    "allow-session-unsynced-ops",
+    "allow-session-mark-synced",
+    "allow-blob-put",
+    "allow-blob-get",
+    "allow-meta-set",
+    "allow-settings-read",
+    "allow-settings-write",
+    "allow-file-pick-open",
+    "allow-file-pick-save",
+    "allow-file-read",
+    "allow-file-write",
+    "allow-app-info",
+    "allow-shell-set-title",
+    "allow-dev-report"
+  ]
 }
