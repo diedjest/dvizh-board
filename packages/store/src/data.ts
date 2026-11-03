@@ -122,6 +122,8 @@ export function withKey(
   const copy: Record<string, unknown> = { ...obj };
   if (val === undefined) {
     delete copy[key];
+  } else if (key !== '__proto__') {
+    copy[key] = val; // Plain assignment is much cheaper; only `__proto__` needs the explicit form.
   } else {
     Object.defineProperty(copy, key, {
       value: val,

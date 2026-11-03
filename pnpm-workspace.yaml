@@ -1,3 +1,7 @@
 packages:
   - apps/*
   - packages/*
+
+# msgpackr-extract is an optional native accelerator; msgpackr falls back to pure JS without it.
+allowBuilds:
+  msgpackr-extract: false

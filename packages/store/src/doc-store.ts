@@ -5,17 +5,24 @@ import {
   SCHEMA_VERSION,
   SchemaTooNewError,
   createIdGenerator,
-  scopeOf,
+  createSchemaRegistry,
   type IdGenerator,
   type Item,
   type ItemId,
+  type SchemaRegistry,
 } from '@dvizh/schema';
-import { createOpClock, type OpClock } from './clock';
-import { deepEqual, ingest, isPlainObject } from './data';
+import { HlcClock } from './clock';
+import { deepEqual } from './data';
 import { Draft, type Edit, type Settled } from './draft';
+import { readViewState } from './fields';
+import { RecordIndexes, type IndexedQueries } from './indexes';
+import { ingestRecord, normalizeOp } from './ops';
+import { assertRecordValid, validateBoard, type BoardIssue, type BoardReport } from './validate';
 import type {
   DocRecord,
   HistoryPeek,
+  Hlc,
+  MarkId,
   Op,
   PatchBatch,
   ShallowPatch,
@@ -27,10 +34,28 @@ import type {
 } from './types';
 
 export interface DocStoreOptions {
-  /** Identifies this replica in op stamps. Defaults to `local`. */
+  /**
+   * Identifies this replica in op stamps. Defaults to `local`. A real board generates one id when
+   * the file is created, stores it in `meta`, and passes the same id on every open.
+   */
   actorId?: string;
   /** Millisecond wall clock for op stamps. Defaults to `Date.now`. */
   now?: () => number;
+  /**
+   * The newest stamp already in the persisted log. Seeds the clock so a restart with a slow or
+   * regressed wall clock still stamps above it.
+   */
+  lastHlc?: Hlc;
+  /** How far ahead of the local clock a remote stamp may be before it is ignored. Default 24 h. */
+  maxClockDriftMs?: number;
+  /**
+   * Dev-mode check: validate every record a transaction writes against its schema and refuse the
+   * transaction on a violation. Costly, so it defaults to off; the composition root passes
+   * `import.meta.env.DEV`, which keeps it out of production.
+   */
+  validate?: boolean;
+  /** Schemas for `validate` and `validateBoard`. Defaults to the built-in item types and nodes. */
+  registry?: SchemaRegistry;
   /** Source of transaction ids. Defaults to a monotonic ULID generator. */
   newId?: IdGenerator;
   /** Most undo steps kept; the oldest are dropped first. Defaults to 1000. */
@@ -74,15 +99,24 @@ function idsOf(edits: Iterable<{ readonly id: string }>): string[] {
   return [...seen];
 }
 
-/** Validates and takes ownership of a record passed to `put` or a snapshot. */
-function ingestRecord(record: unknown): DocRecord {
-  if (!isPlainObject(record)) throw new TypeError('A record must be a plain object');
-  const { id, typeName } = record;
-  if (typeof id !== 'string' || id === '') throw new TypeError('A record needs a non-empty id');
-  if (typeof typeName !== 'string' || scopeOf(typeName) !== 'document') {
-    throw new TypeError(`${String(typeName)} is not a document record type`);
+/** An interaction group opened by `mark` and not yet closed. */
+interface OpenMark {
+  readonly label: string;
+  /** Length of the undo stack when the mark was set. History does not trim while a mark is open. */
+  readonly depth: number;
+  /** The redo stack at that moment, restored if the interaction is cancelled. */
+  readonly redo: HistoryEntry[];
+}
+
+function toEdit(op: Op): Edit {
+  switch (op.o) {
+    case 'put':
+      return { o: 'put', id: op.id, rec: op.rec };
+    case 'set':
+      return { o: 'set', id: op.id, path: op.path, val: op.val };
+    case 'remove':
+      return { o: 'remove', id: op.id };
   }
-  return ingest(record) as DocRecord;
 }
 
 class TxImpl implements Tx {
@@ -130,10 +164,20 @@ interface ActiveTx {
 
 export class DocStore {
   readonly #records = new Map<string, DocRecord>();
-  readonly #clock: OpClock;
+  readonly #indexes = new RecordIndexes();
+  /**
+   * The latest view state written by a `view`-origin transaction for each
+   * plane or scene id. Undo and redo use it when they bring a record back, so history cannot
+   * resurrect a stale view (ADR-021).
+   */
+  readonly #lastView = new Map<string, unknown>();
+  readonly #clock: HlcClock;
   readonly #newId: IdGenerator;
   readonly #historyLimit: number;
   readonly #onListenerError: (error: unknown) => void;
+  readonly #validate: boolean;
+  readonly #registryOption: SchemaRegistry | undefined;
+  #registry: SchemaRegistry | undefined;
 
   readonly #listeners = new Set<(batch: PatchBatch) => void>();
   readonly #recordListeners = new Map<string, Set<() => void>>();
@@ -143,9 +187,22 @@ export class DocStore {
   #active: ActiveTx | null = null;
   #undo: HistoryEntry[] = [];
   #redo: HistoryEntry[] = [];
+  readonly #marks = new Map<MarkId, OpenMark>();
+  #markSeq = 0;
+
+  /**
+   * Lookups kept up to date incrementally (itemsByPage, childrenOf, nodesByPage, nodesByHost,
+   * cellsByPage). They read committed records: inside `transact`, use `tx.get` to see its writes.
+   */
+  readonly query: IndexedQueries;
 
   constructor(options: DocStoreOptions = {}) {
-    this.#clock = createOpClock(options.actorId ?? 'local', options.now ?? Date.now);
+    this.#clock = new HlcClock({
+      actorId: options.actorId ?? 'local',
+      now: options.now ?? Date.now,
+      ...(options.lastHlc === undefined ? {} : { after: options.lastHlc }),
+      ...(options.maxClockDriftMs === undefined ? {} : { maxDriftMs: options.maxClockDriftMs }),
+    });
     this.#newId = options.newId ?? createIdGenerator();
     const limit = options.historyLimit ?? DEFAULT_HISTORY_LIMIT;
     if (!Number.isInteger(limit) || limit < 1) {
@@ -153,9 +210,24 @@ export class DocStore {
     }
     this.#historyLimit = limit;
     this.#onListenerError = options.onListenerError ?? defaultListenerError;
+    this.#validate = options.validate ?? false;
+    this.#registryOption = options.registry;
+    const indexes = this.#indexes;
+    this.query = Object.freeze({
+      itemsByPage: (pageId: string) => indexes.itemsByPage(pageId),
+      childrenOf: (parentId: string) => indexes.childrenOf(parentId),
+      nodesByPage: (pageId: string) => indexes.nodesByPage(pageId),
+      nodesByHost: (hostId: string) => indexes.nodesByHost(hostId),
+      cellsByPage: (pageId: string) => indexes.cellsByPage(pageId),
+    });
   }
 
   // --- Reading -------------------------------------------------------------------------------
+
+  /** This replica's actor id: the tail of every stamp it issues. */
+  get actorId(): string {
+    return this.#clock.actorId;
+  }
 
   /** The record with this id, or `undefined`. Inside a transaction it includes the tx's writes. */
   get<T extends DocRecord>(id: T['id']): T | undefined {
@@ -227,6 +299,7 @@ export class DocStore {
           'transact needs a synchronous function; a transaction cannot span awaits',
         );
       }
+      if (this.#validate) this.#validateDraft(draft);
     } finally {
       tx.close();
       this.#active = null;
@@ -252,13 +325,101 @@ export class DocStore {
     this.#step(this.#redo, this.#undo);
   }
 
+  // --- Interaction grouping (section 7.3) ----------------------------------------------------
+
+  /**
+   * Starts an interaction group, such as a drag. Transactions committed from now on take effect
+   * immediately (subscribers and storage see every frame) and stay individual steps until the
+   * group is closed with `squashToMark` or `bailToMark`.
+   *
+   * Marks nest: closing a mark also closes the marks opened after it. While any mark is open,
+   * `undo` and `redo` throw, and the history limit is not enforced.
+   */
+  mark(label: string): MarkId {
+    this.#assertIdle('mark');
+    const id = `mark:${++this.#markSeq}` as MarkId;
+    this.#marks.set(id, { label, depth: this.#undo.length, redo: this.#redo });
+    return id;
+  }
+
+  /**
+   * Ends the interaction: every undo step recorded since the mark becomes one step, labelled with
+   * the mark's label. The step undoes the net change per record and field, so a 100-frame drag
+   * undoes with one batch holding one op per field it moved. A group that changed nothing, or
+   * returned to where it started, leaves no step at all. Throws `RangeError` for a mark that is
+   * unknown or already closed.
+   */
+  squashToMark(id: MarkId): void {
+    const mark = this.#closeMark(id);
+    const group = this.#undo.splice(mark.depth);
+    if (group.length > 0) {
+      const inverse = this.#composeInverse(group).map(toEdit);
+      if (inverse.length > 0) {
+        this.#undo.push({ label: mark.label, inverse, ids: idsOf(inverse) });
+      }
+    }
+    this.#trimIfIdle();
+  }
+
+  /**
+   * Cancels the interaction (Escape): the document returns to the state it had at the mark. The
+   * revert is emitted as new forward ops with the `undo` origin, so subscribers and storage follow
+   * along, and it leaves no undo step; redo is restored to what it was. Changes made by other
+   * origins in the meantime (view state, remote edits) stay. Throws `RangeError` for a mark that is
+   * unknown or already closed.
+   */
+  bailToMark(id: MarkId): void {
+    const mark = this.#closeMark(id);
+    const group = this.#undo.splice(mark.depth);
+    this.#redo = mark.redo;
+    this.#trimIfIdle();
+    if (group.length === 0) return;
+
+    const draft = this.#revert(group);
+    draft.restoreViews(this.#lastView);
+    const settled = draft.settle(() => this.#clock.next());
+    const batch = this.#commit(draft, settled, 'undo', mark.label);
+    if (batch !== null) this.#emit(batch);
+  }
+
+  /** Validates a mark id and closes it together with every mark opened after it. */
+  #closeMark(id: MarkId): OpenMark {
+    this.#assertIdle('squashToMark and bailToMark');
+    const mark = this.#marks.get(id);
+    if (mark === undefined) throw new RangeError(`Unknown or already closed mark: ${String(id)}`);
+    let found = false;
+    for (const key of [...this.#marks.keys()]) {
+      if (key === id) found = true;
+      if (found) this.#marks.delete(key);
+    }
+    return mark;
+  }
+
+  /** A draft with the inverse of `group` applied, latest step first. */
+  #revert(group: readonly HistoryEntry[]): Draft {
+    const draft = new Draft(this.#records, 'undo');
+    for (let i = group.length - 1; i >= 0; i--) {
+      for (const edit of (group[i] as HistoryEntry).inverse) draft.apply(edit, false);
+    }
+    return draft;
+  }
+
+  /** The net ops that turn the current records into those before `group`, without stamping. */
+  #composeInverse(group: readonly HistoryEntry[]): readonly Op[] {
+    return this.#revert(group).settle(() => '').ops;
+  }
+
   #step(from: HistoryEntry[], to: HistoryEntry[]): void {
     if (this.#active !== null) throw new Error('undo and redo cannot run inside a transaction');
+    if (this.#marks.size > 0) {
+      throw new Error('undo and redo cannot run while an interaction is open; close it first');
+    }
     const entry = from[from.length - 1];
     if (entry === undefined) return;
 
     const draft = new Draft(this.#records, 'undo');
     for (const edit of entry.inverse) draft.apply(edit, false);
+    draft.restoreViews(this.#lastView);
     const settled = draft.settle(() => this.#clock.next());
     from.pop();
     const batch = this.#commit(draft, settled, 'undo', entry.label);
@@ -320,9 +481,15 @@ export class DocStore {
     }
 
     this.#records.clear();
-    for (const [id, rec] of next) this.#records.set(id, rec);
+    this.#indexes.clear();
+    this.#lastView.clear();
+    for (const [id, rec] of next) {
+      this.#records.set(id, rec);
+      this.#indexes.update(id, undefined, rec);
+    }
     this.#undo = [];
     this.#redo = [];
+    this.#marks.clear();
     if (ops.length === 0) return;
     this.#emit(
       Object.freeze({
@@ -334,6 +501,96 @@ export class DocStore {
         reset: true,
       }),
     );
+  }
+
+  // --- Remote changes ------------------------------------------------------------------------
+
+  /**
+   * Applies ops that another replica produced (the Phase 2 sync entry point). They bypass the undo
+   * history, keep their own stamps, and reach subscribers as one batch with the `remote` origin.
+   *
+   * Only the ops that change something are applied and delivered: a `set` on a missing record, a
+   * `remove` of a missing record, and a `put` or `set` that restates the current value are skipped.
+   * The batch is all-or-nothing: if any op is malformed it throws before touching the document.
+   * Stamps are absorbed into this replica's clock so its next local op orders after them. Merge
+   * rules for concurrent edits are not applied here; ops are applied in the order given.
+   */
+  applyRemote(ops: readonly Op[]): void {
+    this.#assertIdle('applyRemote');
+    if (!Array.isArray(ops)) throw new TypeError('applyRemote needs an array of ops');
+    const normalized = (ops as readonly unknown[]).map(normalizeOp);
+
+    const draft = new Draft(this.#records, 'remote');
+    const effective: Op[] = [];
+    for (const op of normalized) {
+      const before = draft.read(op.id);
+      if (op.o === 'put') {
+        if (before !== undefined && deepEqual(before, op.rec)) continue;
+        draft.apply({ o: 'put', id: op.id, rec: op.rec }, false);
+      } else {
+        draft.apply(toEdit(op), false);
+        if (draft.read(op.id) === before) continue;
+      }
+      effective.push(op);
+    }
+    for (const op of normalized) this.#clock.receive(op.hlc);
+    if (effective.length === 0) return;
+
+    this.#fold(draft, false);
+    this.#emit(
+      Object.freeze({
+        txId: this.#newId('tx'),
+        origin: 'remote',
+        label: undefined,
+        ops: Object.freeze(effective),
+        ids: Object.freeze(idsOf(effective)),
+        reset: false,
+      }),
+    );
+  }
+
+  // --- Validation ----------------------------------------------------------------------------
+
+  /**
+   * Checks the committed document (section 7.4) and never throws. Reports bad records and
+   * dangling references. With `repair: true` it also applies the fixes that have a single correct
+   * answer, in one `system` transaction that is not undoable; if that transaction fails, the
+   * report carries a `repair-failed` error and the document is unchanged.
+   */
+  validateBoard(options: { repair?: boolean } = {}): BoardReport {
+    this.#registry ??= this.#registryOption ?? createSchemaRegistry();
+    const report = validateBoard(this.#records.values(), { registry: this.#registry });
+    if (options.repair !== true || report.repairs.length === 0) return report;
+
+    try {
+      this.transact(
+        (tx) => {
+          for (const fix of report.repairs) {
+            tx.update(
+              fix.id as DocRecord['id'],
+              { [fix.field]: fix.val } as ShallowPatch<DocRecord>,
+            );
+          }
+        },
+        { origin: 'system', label: 'validateBoard' },
+      );
+    } catch (error) {
+      const failed: BoardIssue = {
+        code: 'repair-failed',
+        severity: 'error',
+        recordId: '',
+        detail: error instanceof Error ? error.message : String(error),
+      };
+      const issues = Object.freeze([...report.issues, failed]);
+      return Object.freeze({ ...report, ok: false, issues });
+    }
+    // `issues` stays what was found; `ok` reflects the document as it is now, after the repair.
+    const now = validateBoard(this.#records.values(), { registry: this.#registry });
+    return Object.freeze({
+      ...report,
+      ok: now.ok,
+      repaired: Object.freeze(report.repairs.flatMap((r) => [...r.issues])),
+    });
   }
 
   // --- Subscribing ---------------------------------------------------------------------------
@@ -376,10 +633,7 @@ export class DocStore {
     label: string | undefined,
   ): PatchBatch | null {
     if (settled.ops.length === 0) return null;
-    for (const [id, rec] of draft.overlay) {
-      if (rec === null) this.#records.delete(id);
-      else this.#records.set(id, rec);
-    }
+    this.#fold(draft, origin === 'view');
     return Object.freeze({
       txId: this.#newId('tx'),
       origin,
@@ -390,9 +644,43 @@ export class DocStore {
     });
   }
 
+  /** Writes a draft's records into committed state and keeps the indexes in step. */
+  #fold(draft: Draft, noteViews: boolean): void {
+    for (const [id, rec] of draft.overlay) {
+      const old = this.#records.get(id);
+      if (rec === null) this.#records.delete(id);
+      else this.#records.set(id, rec);
+      this.#indexes.update(id, old, rec ?? undefined);
+      if (noteViews && rec !== null) this.#noteView(id, rec);
+    }
+  }
+
+  #noteView(id: string, rec: DocRecord): void {
+    const view = readViewState(rec);
+    if (view !== undefined) this.#lastView.set(id, view);
+  }
+
   #pushHistory(stack: HistoryEntry[], settled: Settled, label: string | undefined): void {
     stack.push({ label, inverse: settled.inverse, ids: idsOf(settled.inverse) });
+    // An open interaction needs every step back to its mark, so trimming waits for it to close.
+    if (this.#marks.size === 0) this.#trim(stack);
+  }
+
+  /** Trims the undo stack, unless an outer interaction is still open and needs its depth intact. */
+  #trimIfIdle(): void {
+    if (this.#marks.size === 0) this.#trim(this.#undo);
+  }
+
+  #trim(stack: HistoryEntry[]): void {
     if (stack.length > this.#historyLimit) stack.splice(0, stack.length - this.#historyLimit);
+  }
+
+  /** Dev mode: refuses a transaction whose written records violate their schemas. */
+  #validateDraft(draft: Draft): void {
+    this.#registry ??= this.#registryOption ?? createSchemaRegistry();
+    for (const [id, rec] of draft.overlay) {
+      if (rec !== null && rec !== this.#records.get(id)) assertRecordValid(rec, this.#registry);
+    }
   }
 
   /**

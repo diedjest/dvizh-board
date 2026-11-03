@@ -70,11 +70,21 @@ export function writeField(rec: DocRecord, parsed: ParsedPath, val: unknown): Do
  * `PlaneItem.props.view` and `Scene3DItem.props.camera`.
  */
 export function isViewPath(rec: DocRecord, path: FieldPath): boolean {
-  if (rec.typeName !== 'item') return false;
+  return path === viewPathOf(rec);
+}
+
+/** The field that holds view state on `rec`, or `null` when the record has none. */
+export function viewPathOf(rec: DocRecord): FieldPath | null {
+  if (rec.typeName !== 'item') return null;
   const type = (rec as { type?: unknown }).type;
-  return (
-    (type === 'plane' && path === 'props.view') || (type === 'scene3d' && path === 'props.camera')
-  );
+  if (type === 'plane') return 'props.view';
+  return type === 'scene3d' ? 'props.camera' : null;
+}
+
+/** The current view state of `rec` (a plane's `view`, a scene's `camera`), if it has any. */
+export function readViewState(rec: DocRecord): unknown {
+  const path = viewPathOf(rec);
+  return path === null ? undefined : readField(rec, parsePath(path));
 }
 
 /** A field write: the shape shared by forward ops (minus the clock) and inverse history. */
@@ -114,7 +124,12 @@ export function diffRecords(old: DocRecord, next: DocRecord): SetEdit[] {
   const a = old as unknown as Fields;
   const b = next as unknown as Fields;
   for (const key of Object.keys(b)) {
-    if (key !== 'id') edits.push(...fieldEdits(old, key, b[key]));
+    if (key === 'id') continue;
+    const val = b[key];
+    // Unchanged fields share their value with `old` (records are copied on write), so most of a
+    // large record is skipped here without a deep comparison.
+    if (val !== undefined && hasOwn(a, key) && Object.is(a[key], val)) continue;
+    edits.push(...fieldEdits(old, key, val));
   }
   for (const key of Object.keys(a)) {
     if (key !== 'id' && !hasOwn(b, key)) edits.push(...fieldEdits(old, key, undefined));

@@ -20,6 +20,7 @@ import {
   isViewPath,
   parsePath,
   readField,
+  viewPathOf,
   writeField,
 } from './fields';
 import type { DocRecord, FieldPath, Hlc, Op, TxOrigin } from './types';
@@ -99,6 +100,23 @@ export class Draft {
       case 'remove':
         if (this.read(edit.id) !== undefined) this.#overlay.set(edit.id, null);
         return;
+    }
+  }
+
+  /**
+   * Gives records this draft brings back (undo or redo of a removal or creation) the latest view
+   * state their id was seen with, instead of the stale view stored in history. View state is never
+   * undoable (ADR-021), so history must not be able to resurrect an old view.
+   */
+  restoreViews(latest: ReadonlyMap<string, unknown>): void {
+    for (const [id, rec] of this.#overlay) {
+      if (rec === null || this.base.has(id)) continue;
+      const path = viewPathOf(rec);
+      const view = latest.get(id);
+      if (path === null || view === undefined) continue;
+      const parsed = parsePath(path);
+      if (!hasContainer(rec, parsed) || deepEqual(readField(rec, parsed), view)) continue;
+      this.#overlay.set(id, writeField(rec, parsed, view));
     }
   }
 
