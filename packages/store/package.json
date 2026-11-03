@@ -9,6 +9,7 @@
   },
   "types": "./src/index.ts",
   "dependencies": {
-    "@dvizh/schema": "workspace:*"
+    "@dvizh/schema": "workspace:*",
+    "msgpackr": "^2.1.4"
   }
 }

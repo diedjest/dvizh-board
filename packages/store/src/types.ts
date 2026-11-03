@@ -58,6 +58,10 @@ export interface PatchBatch {
 
 export type Unsubscribe = () => void;
 
+declare const markBrand: unique symbol;
+/** Identifies an interaction group opened by `DocStore.mark`. */
+export type MarkId = string & { readonly [markBrand]: true };
+
 /** The fields of `T` a patch may change. `id` and `typeName` never change. */
 export type ShallowPatch<T> = {
   [K in keyof T as K extends 'id' | 'typeName' ? never : K]?: T[K];
