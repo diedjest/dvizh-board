@@ -128,18 +128,28 @@ describe('HLC generator', () => {
     const first = clock.next();
     expect(first).toBe('999999999999999-000000-me');
     let previous = first;
-    let thrown: unknown;
-    try {
-      for (let k = 0; k < 1_000_001; k++) {
-        const next = clock.next();
-        expect(next.length).toBe(first.length);
-        if (!(next > previous)) throw new Error(`${previous} then ${next}`);
-        previous = next;
-      }
-    } catch (error) {
-      thrown = error;
+    for (let k = 0; k < 1000; k++) {
+      const next = clock.next();
+      expect(next.length).toBe(first.length);
+      expect(next > previous).toBe(true);
+      previous = next;
     }
-    expect(thrown).toBeInstanceOf(RangeError);
+    expect(previous).toBe('999999999999999-001000-me');
+  });
+
+  it('fails loudly with RangeError once the counter is exhausted at the maximum wall', () => {
+    // Seed two steps below the 6-digit counter limit instead of issuing a million stamps.
+    const clock = new HlcClock({
+      actorId: 'me',
+      now: () => 1e16,
+      after: formatHlc(999_999_999_999_999, 999_998, 'me'),
+    });
+    const last = clock.next();
+    expect(last).toBe('999999999999999-999999-me');
+    expect(() => clock.next()).toThrow(RangeError);
+    // The failed call leaves the clock untouched, so it keeps failing instead of wrapping.
+    expect(clock.latest).toBe(last);
+    expect(() => clock.next()).toThrow(RangeError);
   });
 
   it('seeds from the last persisted stamp so a restart with a slow clock stays ahead', () => {
