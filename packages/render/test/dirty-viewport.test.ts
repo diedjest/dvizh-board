@@ -86,11 +86,14 @@ describe('computeViewport', () => {
     expect(vp.scaleX * vp.cssWidth).toBeCloseTo(vp.pixelWidth, 9);
   });
 
-  it('stays within half a device pixel of the ideal size (property)', () => {
+  it('stays within half a device pixel of the ideal size below the canvas limits (property)', () => {
+    // 2000 CSS px at ratio 3 is 6000 device px per side, 3.6e7 in area: always under the limits,
+    // so no shrinking applies and the rounding bound is exact. The shrink regime has its own
+    // properties below.
     fc.assert(
       fc.property(
-        fc.double({ min: 1, max: 4000, noNaN: true }),
-        fc.double({ min: 1, max: 4000, noNaN: true }),
+        fc.double({ min: 1, max: 2000, noNaN: true }),
+        fc.double({ min: 1, max: 2000, noNaN: true }),
         fc.constantFrom(1, 1.25, 1.5, 1.75, 2, 2.5, 3),
         (w, h, dpr) => {
           const vp = computeViewport(w, h, dpr);
@@ -138,6 +141,58 @@ describe('computeViewport', () => {
     expect(huge.pixelWidth * huge.pixelHeight).toBeLessThanOrEqual(MAX_CANVAS_PIXELS);
     expect(huge.pixelWidth).toBeLessThanOrEqual(MAX_CANVAS_SIDE);
     expect(huge.scaleX).toBeLessThan(2);
+  });
+
+  it('keeps a very thin canvas drawable instead of collapsing an axis to zero', () => {
+    const wide = computeViewport(30000, 1, 1);
+    expect([wide.pixelWidth, wide.pixelHeight]).toEqual([MAX_CANVAS_SIDE, 1]);
+    expect(wide.scaleY).toBe(1);
+    const tall = computeViewport(1, 40000, 2);
+    expect([tall.pixelWidth, tall.pixelHeight]).toEqual([1, MAX_CANVAS_SIDE]);
+    // A genuinely empty axis stays empty.
+    const empty = computeViewport(0, 40000, 1);
+    expect([empty.pixelWidth, empty.pixelHeight]).toEqual([0, MAX_CANVAS_SIDE]);
+  });
+
+  it('shrinks to whole pixels under both limits, keeping the aspect and a consistent scale (property)', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: 1, max: 40000, noNaN: true }),
+        fc.double({ min: 1, max: 40000, noNaN: true }),
+        fc.constantFrom(1, 1.5, 2, 3, 4, MAX_DPR),
+        (w, h, dpr) => {
+          const vp = computeViewport(w, h, dpr);
+          const idealW = Math.round(w * dpr);
+          const idealH = Math.round(h * dpr);
+          expect(Number.isInteger(vp.pixelWidth) && Number.isInteger(vp.pixelHeight)).toBe(true);
+          expect(vp.pixelWidth).toBeGreaterThanOrEqual(1);
+          expect(vp.pixelHeight).toBeGreaterThanOrEqual(1);
+          expect(vp.pixelWidth).toBeLessThanOrEqual(MAX_CANVAS_SIDE);
+          expect(vp.pixelHeight).toBeLessThanOrEqual(MAX_CANVAS_SIDE);
+          expect(vp.pixelWidth * vp.pixelHeight).toBeLessThanOrEqual(MAX_CANVAS_PIXELS);
+          // Never grows past the ideal size, and the scale describes the actual backing size.
+          expect(vp.pixelWidth).toBeLessThanOrEqual(idealW);
+          expect(vp.pixelHeight).toBeLessThanOrEqual(idealH);
+          expect(vp.scaleX * vp.cssWidth).toBeCloseTo(vp.pixelWidth, 6);
+          expect(vp.scaleY * vp.cssHeight).toBeCloseTo(vp.pixelHeight, 6);
+          // Aspect: flooring moves each side by under one pixel, so by under 1/side relatively.
+          // Skip canvases thin enough that the one pixel floor itself dominates.
+          if (vp.pixelWidth >= 2 && vp.pixelHeight >= 2) {
+            const drift = Math.abs(vp.pixelWidth / vp.pixelHeight / (idealW / idealH) - 1);
+            expect(drift).toBeLessThanOrEqual(1 / vp.pixelWidth + 1 / vp.pixelHeight + 1e-9);
+          }
+        },
+      ),
+      { numRuns: 500 },
+    );
+  });
+
+  it('shrinks the earlier flaky counterexample deterministically', () => {
+    // Area 8333.5 x 11999.5 device px exceeds the limit: floored, not rounded, by design.
+    const vp = computeViewport(2777.833333333333, 3999.8333336666665, 3);
+    expect(vp.pixelWidth * vp.pixelHeight).toBeLessThanOrEqual(MAX_CANVAS_PIXELS);
+    expect(vp.pixelWidth * vp.pixelHeight).toBeGreaterThan(MAX_CANVAS_PIXELS * 0.99);
+    expect(vp.pixelWidth / vp.pixelHeight).toBeCloseTo(8333.5 / 11999.5, 3);
   });
 
   it('compares viewports by size', () => {

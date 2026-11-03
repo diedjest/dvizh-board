@@ -86,8 +86,10 @@ export function computeViewport(
     Math.sqrt(MAX_CANVAS_PIXELS / Math.max(pw * ph, 1)),
   );
   if (shrink < 1) {
-    pw = Math.floor(pw * shrink);
-    ph = Math.floor(ph * shrink);
+    // Flooring keeps the area under the limit; the floor of 1 stops an extremely thin canvas
+    // from collapsing to a zero-sized (undrawable) axis. A genuinely empty axis stays empty.
+    pw = pw > 0 ? Math.max(1, Math.floor(pw * shrink)) : 0;
+    ph = ph > 0 ? Math.max(1, Math.floor(ph * shrink)) : 0;
   }
   return {
     cssWidth: cw,
