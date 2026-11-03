@@ -208,9 +208,18 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@dvizh/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
+      '@dvizh/platform-tauri':
+        specifier: workspace:*
+        version: link:../../packages/platform-tauri
       '@dvizh/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@tauri-apps/api':
+        specifier: ^2.12.4
+        version: 2.12.4
     devDependencies:
       '@tauri-apps/cli':
         specifier: ^2.12.4

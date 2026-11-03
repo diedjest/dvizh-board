@@ -1,6 +1,12 @@
 /**
- * @dvizh/platform-tauri: Port adapters over Tauri IPC.
+ * @dvizh/platform-tauri: port adapters over Tauri IPC (ARCHITECTURE.md section 16.2).
  *
- * Stub created by M00. Real implementation arrives in the milestone that owns this package.
+ * `createTauriPlatform()` builds a `Platform` whose boards, settings, files and shell calls go to
+ * the native shell in `apps/desktop/src-tauri`. Document data stays opaque bytes end to end.
  */
-export const PACKAGE_NAME = '@dvizh/platform-tauri' as const;
+export { decodeBinary } from './binary';
+export { TauriPlatformError } from './errors';
+export { createTauriPlatform } from './platform';
+export type { TauriPlatformOptions } from './platform';
+export type { IpcTransport } from './ipc';
+export type { WorkerFactories } from './workers';

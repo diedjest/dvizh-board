@@ -12,4 +12,15 @@ name = "dvizh_board_lib"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+log = "0.4.35"
+rusqlite = { version = "0.41.1", features = ["bundled"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
 tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2.8.4"
+tauri-plugin-log = "2.10.1"
+tauri-plugin-single-instance = "2.5.5"
+tauri-plugin-window-state = "2.5.0"
+
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }
