@@ -287,6 +287,41 @@ describe('BoardSession', () => {
     }
   });
 
+  it('refuses a snapshot schema version that is not null or a non-negative integer', async () => {
+    const { encodeFrame } = await import('../src/frame');
+    const frameWith = (snapshotSchemaVersion: unknown) => {
+      const header = {
+        meta: {
+          id: BOARD,
+          title: 'T',
+          createdAt: 1,
+          actorId: 'a',
+          schemaVersion: 1,
+          snapshotOpSeq: 0,
+          snapshotSchemaVersion,
+          lastSeq: 0,
+        },
+        hasSnapshot: false,
+        hasThumbnail: false,
+        hasSessionState: false,
+        opCount: 0,
+      };
+      const empty = new Uint8Array(0);
+      return asResponse(
+        encodeFrame([new TextEncoder().encode(JSON.stringify(header)), empty, empty, empty]),
+      );
+    };
+    for (const bad of [-1, 1.5, '1', true, {}, []]) {
+      const { session } = await open({ session_load: () => frameWith(bad) });
+      expect(await codeOf(session.loadState()), JSON.stringify(bad)).toBe('invalid_response');
+    }
+    for (const good of [null, 0, 1]) {
+      const { session } = await open({ session_load: () => frameWith(good) });
+      const state = await session.loadState();
+      expect(state.meta.snapshotSchemaVersion, String(good)).toBe(good);
+    }
+  });
+
   it('reads unsynced ops with their sequence numbers', async () => {
     const { encodeFrame } = await import('../src/frame');
     const header = [

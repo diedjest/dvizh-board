@@ -344,6 +344,16 @@ fn duplicates_a_board_byte_exact_under_a_new_id() {
     );
 }
 
+/// Sorted names of the entries directly inside `path`.
+fn listing(path: &std::path::Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(path)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
 // --- export and import ---------------------------------------------------------------------------------------
 
 #[test]
@@ -358,7 +368,11 @@ fn exports_a_valid_standalone_board_and_overwrites_atomically() {
 
     let exported = board_db::open(&target, Access::ReadOnly).unwrap();
     board_db::verify_container(&exported).unwrap();
-    assert!(!with_suffix(&target, ".export.tmp").exists());
+    assert_eq!(
+        listing(dir.path()),
+        vec!["out.dvizh", "root"],
+        "no staging files left next to the target"
+    );
     let mut exported = board_db::open(&target, Access::ReadWrite).unwrap();
     let frame = board_db::load_state(&mut exported, &id).unwrap();
     let parts: Vec<Vec<u8>> = crate::frame::decode(&frame)
@@ -387,7 +401,11 @@ fn a_failed_export_leaves_the_target_alone() {
         "not_found"
     );
     assert_eq!(std::fs::read(&target).unwrap(), b"keep me");
-    assert!(!with_suffix(&target, ".export.tmp").exists());
+    assert_eq!(
+        listing(dir.path()),
+        vec!["out.dvizh"],
+        "no staging files left next to the target"
+    );
 }
 
 #[test]
@@ -569,7 +587,7 @@ fn user_files_are_written_atomically_and_read_with_a_limit() {
             .code(),
         "not_found"
     );
-    assert!(!with_suffix(&path, ".tmp").exists());
+    assert_eq!(listing(dir.path()), vec!["picked.bin"]);
     let blocked = dir.join("no-such-dir").join("file.bin");
     assert_eq!(
         write_user_file(&blocked, b"x").unwrap_err().code(),
@@ -586,13 +604,8 @@ fn import_and_export_leave_no_sidecar_files_next_to_user_files() {
     let file = dir.join("shared.dvizh");
     library.export(&id, &file).unwrap();
     library.import(&file).unwrap();
-    let mut names: Vec<String> = std::fs::read_dir(dir.path())
-        .unwrap()
-        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-        .collect();
-    names.sort();
     assert_eq!(
-        names,
+        listing(dir.path()),
         vec!["root", "shared.dvizh"],
         "no -wal/-shm/.tmp next to the user's file"
     );

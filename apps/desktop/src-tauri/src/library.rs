@@ -67,22 +67,46 @@ fn remove_database_files(path: &Path) -> ShellResult<()> {
     Ok(())
 }
 
+/// A fresh, unused path next to `target`, for staging a write that ends in a rename onto `target`.
+///
+/// The name is random (80 bits from [`ids::new_ulid`]) and independent of the target's name, so it
+/// cannot collide with a file the user keeps beside the target, and it stays short however long the
+/// target's name is. Callers still create it exclusively; this only avoids a name that exists now.
+fn unique_sibling(target: &Path, purpose: &str) -> ShellResult<PathBuf> {
+    let directory = target.parent().unwrap_or_else(|| Path::new(""));
+    for _ in 0..8 {
+        let candidate = directory.join(format!(".dvizh-{purpose}-{}.tmp", ids::new_ulid()?));
+        if !candidate.exists() {
+            return Ok(candidate);
+        }
+    }
+    Err(ShellError::Internal(
+        "could not find an unused staging file name".into(),
+    ))
+}
+
 /// Writes `bytes` to `path` through a temporary sibling and a rename, so a crash leaves either the
-/// old file or the new one, never a torn mix.
+/// old file or the new one, never a torn mix. The sibling has a unique name and is created
+/// exclusively, so no other file is overwritten, and only the file this call created is removed.
 ///
 /// # Errors
 ///
 /// I/O failures.
 pub fn write_file_atomic(path: &Path, bytes: &[u8]) -> ShellResult<()> {
-    let temp = with_suffix(path, ".tmp");
+    let temp = unique_sibling(path, "write")?;
+    // Exclusive creation: if the name was taken in the meantime this fails and removes nothing.
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temp)?;
     let result = (|| -> std::io::Result<()> {
-        let mut file = fs::File::create(&temp)?;
         file.write_all(bytes)?;
         file.sync_all()?;
         drop(file);
         fs::rename(&temp, path)
     })();
     if let Err(error) = result {
+        // The file exists and is ours (created exclusively above).
         let _ = fs::remove_file(&temp);
         return Err(error.into());
     }
@@ -296,8 +320,8 @@ impl Library {
     /// `not_found` if there is no such board; I/O failures.
     pub fn export(&self, id: &str, target: &Path) -> ShellResult<()> {
         let connection = self.open(id, Access::ReadWrite)?;
-        let staging = with_suffix(target, ".export.tmp");
-        remove_database_files(&staging)?;
+        // A unique name that did not exist a moment ago, so everything cleaned up below is ours.
+        let staging = unique_sibling(target, "export")?;
         let result = board_db::vacuum_into(&connection, &staging).and_then(|()| {
             drop(connection);
             fs::rename(&staging, target).map_err(ShellError::from)

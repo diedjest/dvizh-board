@@ -139,10 +139,22 @@ impl Serialize for ShellError {
     }
 }
 
+/// The message for a SQLite failure. SQLite's own detail text can embed the file it was working on
+/// (`unable to open database: <path>`), and the promise of this module is that no absolute path
+/// ever leaves the shell, so only the generic description of the result code is forwarded. A
+/// constraint violation names a table and column of the fixed board schema and is safe to keep.
+fn sqlite_message(failure: &rusqlite::ffi::Error, detail: Option<&str>) -> String {
+    match (failure.code, detail) {
+        (SqliteCode::ConstraintViolation, Some(detail)) => format!("SQLite: {detail}"),
+        _ => format!("SQLite: {failure}"),
+    }
+}
+
 impl From<rusqlite::Error> for ShellError {
     fn from(error: rusqlite::Error) -> Self {
-        if let Some(code) = error.sqlite_error_code() {
-            let message = format!("SQLite: {error}");
+        if let rusqlite::Error::SqliteFailure(failure, detail) = &error {
+            let code = failure.code;
+            let message = sqlite_message(failure, detail.as_deref());
             return match code {
                 SqliteCode::DatabaseBusy | SqliteCode::DatabaseLocked => {
                     Self::Busy("the board database is locked by another connection".into())
@@ -161,6 +173,7 @@ impl From<rusqlite::Error> for ShellError {
         }
         match error {
             rusqlite::Error::QueryReturnedNoRows => Self::NotFound("no such row".into()),
+            rusqlite::Error::InvalidPath(_) => Self::Database("SQLite: invalid path".into()),
             other => Self::Database(format!("SQLite: {other}")),
         }
     }
@@ -306,5 +319,39 @@ mod tests {
             error.message(),
             "the board database is locked by another connection"
         );
+    }
+
+    #[test]
+    fn sqlite_detail_text_never_reaches_the_message() {
+        let secret = r"C:\Users\someone\boards\x.dvizh";
+        for code in [
+            ffi::SQLITE_CANTOPEN,
+            ffi::SQLITE_IOERR,
+            ffi::SQLITE_PERM,
+            ffi::SQLITE_CORRUPT,
+            ffi::SQLITE_TOOBIG,
+            ffi::SQLITE_ERROR,
+        ] {
+            let error = rusqlite::Error::SqliteFailure(
+                ffi::Error::new(code),
+                Some(format!("unable to open database: {secret}")),
+            );
+            let text = ShellError::from(error).to_string();
+            assert!(!text.contains("someone"), "{code}: {text}");
+            assert!(!text.contains("x.dvizh"), "{code}: {text}");
+        }
+        let invalid_path = ShellError::from(rusqlite::Error::InvalidPath(secret.into()));
+        assert!(!invalid_path.to_string().contains("someone"));
+    }
+
+    #[test]
+    fn constraint_violations_keep_their_table_and_column() {
+        let error = rusqlite::Error::SqliteFailure(
+            ffi::Error::new(ffi::SQLITE_CONSTRAINT),
+            Some("UNIQUE constraint failed: meta.key".into()),
+        );
+        assert!(ShellError::from(error)
+            .message()
+            .contains("UNIQUE constraint failed: meta.key"));
     }
 }

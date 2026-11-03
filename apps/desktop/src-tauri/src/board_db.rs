@@ -303,16 +303,59 @@ pub fn verify_container(connection: &Connection) -> ShellResult<()> {
     verify_schema(connection)
 }
 
+/// Collapses whitespace and case so two spellings of the same DDL statement compare equal.
+fn normalize_sql(sql: &str) -> String {
+    sql.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase()
+}
+
+/// The normalized `CREATE TABLE` statement of every section 15.1 table, keyed by table name, from
+/// [`SCHEMA_DDL`].
+fn expected_table_sql() -> Vec<(String, String)> {
+    SCHEMA_DDL
+        .split(';')
+        .map(normalize_sql)
+        .filter(|statement| !statement.is_empty())
+        .filter_map(|statement| {
+            // "create table <name> (...": the name is the third word.
+            let name = statement.split_whitespace().nth(2)?.to_owned();
+            Some((name, statement))
+        })
+        .collect()
+}
+
+/// Checks that the file contains the four section 15.1 tables and nothing else.
+///
+/// Column names and types alone are not enough: `pragma_table_info` hides generated columns, and a
+/// column list says nothing about constraints (`CHECK (id = 1)`), `WITHOUT ROWID`, `STRICT` or
+/// defaults. A hostile file could keep the column list and change those. So each table's stored
+/// `CREATE TABLE` text must equal the one this build writes (whitespace and case aside), and the
+/// extended column list (`table_xinfo`, which includes hidden and generated columns) must match too.
 fn verify_schema(connection: &Connection) -> ShellResult<()> {
-    let mut statement = connection.prepare("SELECT type, name FROM sqlite_master")?;
+    let expected_sql = expected_table_sql();
+    let mut statement = connection.prepare("SELECT type, name, sql FROM sqlite_master")?;
     let mut rows = statement.query([])?;
     let mut tables_seen = 0;
     while let Some(row) = rows.next()? {
         let kind: String = row.get(0)?;
         let name: String = row.get(1)?;
+        let sql: Option<String> = row.get(2)?;
         let known_table = kind == "table" && EXPECTED_TABLES.iter().any(|(t, _)| *t == name);
         if known_table {
             tables_seen += 1;
+            let matches = sql.as_deref().is_some_and(|text| {
+                let text = normalize_sql(text);
+                expected_sql
+                    .iter()
+                    .any(|(table, statement)| *table == name && *statement == text)
+            });
+            if !matches {
+                return Err(ShellError::Corrupt(format!(
+                    "table `{name}` does not match the board schema"
+                )));
+            }
         } else if !((kind == "table" && name == "sqlite_sequence")
             || (kind == "index" && name.starts_with("sqlite_autoindex_")))
         {
@@ -329,17 +372,17 @@ fn verify_schema(connection: &Connection) -> ShellResult<()> {
         ));
     }
     for (table, expected) in EXPECTED_TABLES {
-        let mut info = connection.prepare("SELECT name, type FROM pragma_table_info(?1)")?;
-        let columns: Vec<(String, String)> = info
-            .query_map([table], |row| Ok((row.get(0)?, row.get(1)?)))?
+        let mut info =
+            connection.prepare("SELECT name, type, hidden FROM pragma_table_xinfo(?1)")?;
+        let columns: Vec<(String, String, i64)> = info
+            .query_map([table], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
             .collect::<Result<_, _>>()?;
         let matches = columns.len() == expected.len()
-            && columns
-                .iter()
-                .zip(expected.iter())
-                .all(|((name, kind), (want_name, want_kind))| {
-                    name == want_name && kind.eq_ignore_ascii_case(want_kind)
-                });
+            && columns.iter().zip(expected.iter()).all(
+                |((name, kind, hidden), (want_name, want_kind))| {
+                    name == want_name && kind.eq_ignore_ascii_case(want_kind) && *hidden == 0
+                },
+            );
         if !matches {
             return Err(ShellError::Corrupt(format!(
                 "table `{table}` does not match the board schema"

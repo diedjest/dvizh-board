@@ -334,7 +334,6 @@ fn import_rejects_hostile_schema_objects() {
 /// A generated column does not show up in `pragma_table_info`, so the schema check could miss it.
 /// A hostile file must not be able to smuggle SQL expressions into the library this way.
 #[test]
-#[ignore = "QA finding P3: verify_schema uses pragma_table_info, which hides generated columns; run with --ignored"]
 fn import_rejects_hidden_generated_columns() {
     let dir = Dir::new();
     let library = Library::new(dir.join("lib"));
@@ -351,7 +350,6 @@ fn import_rejects_hidden_generated_columns() {
 }
 
 #[test]
-#[ignore = "QA finding P3: verify_schema ignores constraints such as CHECK (id = 1); run with --ignored"]
 fn import_rejects_check_constraint_and_table_option_tampering() {
     let dir = Dir::new();
     let library = Library::new(dir.join("lib"));
@@ -475,7 +473,6 @@ fn import_errors_do_not_leak_absolute_paths() {
 }
 
 #[test]
-#[ignore = "QA finding P2: SQLite error text from VACUUM INTO embeds the absolute staging path (errors.rs promises no absolute paths); run with --ignored"]
 fn export_to_a_missing_directory_does_not_leak_the_path() {
     let (dir, library, id, secrets) = leak_fixture();
     let target = dir.join("no-such-dir").join("out.dvizh");
@@ -934,7 +931,6 @@ fn creating_a_board_twice_with_one_id_is_already_exists_and_keeps_the_first() {
 // ---------------------------------------------------------------------------------------------
 
 #[test]
-#[ignore = "QA finding P3: write_file_atomic stages through `<name>.tmp` and silently consumes an unrelated user file of that name; run with --ignored"]
 fn writing_a_user_file_never_touches_an_unrelated_sibling() {
     let dir = Dir::new();
     let target = dir.join("report.pdf");
@@ -950,7 +946,6 @@ fn writing_a_user_file_never_touches_an_unrelated_sibling() {
 }
 
 #[test]
-#[ignore = "QA finding P3: export deletes a pre-existing `<target>.export.tmp` (and -wal/-shm) next to the user's file; run with --ignored"]
 fn exporting_never_deletes_an_unrelated_sibling() {
     let dir = Dir::new();
     let library = Library::new(dir.join("lib"));

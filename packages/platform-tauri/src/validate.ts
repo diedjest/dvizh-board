@@ -73,10 +73,9 @@ export type LoadMeta = Omit<BoardMeta, 'thumbnail' | 'sessionState'>;
 
 export function loadMeta(value: unknown): LoadMeta {
   const source = record(value, 'board metadata');
-  const snapshotVersion = source['snapshotSchemaVersion'];
-  if (snapshotVersion !== null && typeof snapshotVersion !== 'number') {
-    throw invalidResponse('a malformed `snapshotSchemaVersion`');
-  }
+  // `null` (no snapshot yet) or a non-negative integer; NaN, fractions and negatives are rejected.
+  const snapshotVersion =
+    source['snapshotSchemaVersion'] === null ? null : int(source, 'snapshotSchemaVersion');
   return {
     id: boardId(source['id']),
     title: str(source, 'title'),
