@@ -73,6 +73,7 @@ export {
   defaultStrokeStyle,
 } from './style';
 export type { ColorRef, ColorToken, FillStyle, StrokeStyle, Theme, ThemeName } from './style';
+export { THEMES, getTheme } from './themes';
 
 // Stroke points
 export {

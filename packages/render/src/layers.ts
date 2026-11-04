@@ -169,7 +169,9 @@ export class LayerManager {
     this.#tracker.invalidate(layer);
   }
 
+  /** Marks every layer dirty and tells the static layer to drop whatever it cached (a theme change). */
   invalidateAll(): void {
+    this.#staticLayer?.invalidate('all');
     this.#tracker.invalidateAll();
   }
 
