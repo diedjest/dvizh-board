@@ -1,11 +1,26 @@
 /**
  * @dvizh/render: Backends, camera math, layers, tiles, item drawers, ItemDef registry.
  *
- * So far: the render foundation (M04a). `Camera`, the on-demand `FrameScheduler`, the `LayerManager`
+ * So far: the render foundation (M04a) and page backgrounds with theme resolution (M04b). `Camera`, the on-demand `FrameScheduler`, the `LayerManager`
  * for L0 to L6, `Canvas2DBackend`, device-pixel-ratio handling, `StaticLayer` with a direct culled
  * implementation, and `RenderCore` which wires them to a container. Tiles, item drawers and the
  * `ItemDef` registry arrive in later milestones.
  */
+export { drawBackground, paintPattern } from './background';
+export type { BackgroundPaint } from './background';
+export {
+  DOT_RADIUS_CSS,
+  LOD_FULL_PX,
+  LOD_ZERO_PX,
+  MINOR_ALPHA,
+  SPOKE_COUNT,
+  SPOKE_STEP,
+  ladderRungs,
+  lodAlpha,
+  lodLevel,
+  planBackground,
+} from './background-plan';
+export type { PatternBatch, PatternName, PatternPlan, PlanInput, Rungs } from './background-plan';
 export { Camera, DEFAULT_CAMERA, MAX_ZOOM, MIN_ZOOM, clampZoom } from './camera';
 export type { CameraState } from './camera';
 export { Canvas2DBackend } from './canvas2d-backend';
@@ -51,3 +66,11 @@ export {
   sameViewport,
 } from './viewport';
 export type { DevicePixelSize, Viewport } from './viewport';
+export {
+  MIN_INK_CONTRAST,
+  colorResolver,
+  contrastRatio,
+  relativeLuminance,
+  resolveColor,
+  resolvePageTheme,
+} from './theme';

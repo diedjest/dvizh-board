@@ -6,20 +6,29 @@
  * animates, no frame is armed (see `FrameScheduler`).
  */
 import { PathBuilder, type PathData } from '@dvizh/draw';
+import { getTheme, type PageBackground, type Theme } from '@dvizh/schema';
+import { drawBackground } from './background';
+import type { PatternPlan } from './background-plan';
 import { Camera } from './camera';
 import type { LayerId } from './dirty';
 import { LayerManager, type LayerManagerOptions } from './layers';
 import { measure, observeSize, type SizeSample } from './resize';
 import { FrameScheduler, type FrameSchedulerOptions } from './scheduler';
 import type { StaticLayer } from './static-layer';
+import { resolvePageTheme } from './theme';
 import { computeViewport } from './viewport';
 
 export interface RenderCoreOptions {
   readonly camera?: Camera;
   readonly staticLayer?: StaticLayer;
   /**
-   * CSS color that L0 is filled with until the background milestone supplies real patterns. The
-   * caller resolves it from a theme token; the core never hard-codes a color.
+   * The page background to draw on L0: paper and pattern, in the theme it names. Without one, L0
+   * is filled with `paper` if given, and is otherwise left clear.
+   */
+  readonly background?: PageBackground;
+  /**
+   * A plain CSS color for L0, used only while no `background` is set. The caller resolves it from
+   * a theme token; the core never hard-codes a color.
    */
   readonly paper?: string;
   readonly scheduler?: FrameSchedulerOptions;
@@ -30,6 +39,15 @@ export interface RenderCoreOptions {
   readonly onError?: (error: unknown, site: string) => void;
 }
 
+function sameColorRef(
+  a: PageBackground['colorOverride'],
+  b: PageBackground['colorOverride'],
+): boolean {
+  if (a === null || b === null) return a === b;
+  if ('token' in a) return 'token' in b && a.token === b.token;
+  return 'rgba' in b && a.rgba === b.rgba;
+}
+
 export class RenderCore {
   readonly scheduler: FrameScheduler;
   readonly layers: LayerManager;
@@ -38,6 +56,9 @@ export class RenderCore {
   #camera: Camera;
   #paperPath: PathData | null = null;
   #paper: string | undefined;
+  #background: PageBackground | undefined;
+  #theme: Theme = getTheme('light');
+  #lastPlan: PatternPlan | null = null;
   #lastDpr = Number.NaN;
   #disposed = false;
 
@@ -52,6 +73,8 @@ export class RenderCore {
     this.#container = container;
     this.#camera = options.camera ?? new Camera();
     this.#paper = options.paper;
+    this.#background = options.background;
+    if (options.background !== undefined) this.#theme = resolvePageTheme(options.background);
 
     const view = container.ownerDocument.defaultView;
     if (view !== null && view.getComputedStyle(container).position === 'static') {
@@ -73,7 +96,20 @@ export class RenderCore {
     });
 
     if (options.staticLayer !== undefined) this.layers.setStaticLayer(options.staticLayer);
-    this.layers.setDrawer('L0', ({ dc, viewport }) => {
+    this.layers.setDrawer('L0', ({ dc, camera, viewport }) => {
+      const background = this.#background;
+      if (background !== undefined) {
+        this.#lastPlan = drawBackground(dc, {
+          background,
+          camera,
+          cssWidth: viewport.cssWidth,
+          cssHeight: viewport.cssHeight,
+          pixelRatio: viewport.dpr,
+          theme: this.#theme,
+        });
+        return;
+      }
+      this.#lastPlan = null;
       const paper = this.#paper;
       if (paper === undefined) return;
       this.#paperPath ??= new PathBuilder().rect(0, 0, 1, 1).build();
@@ -111,6 +147,38 @@ export class RenderCore {
   setPaper(color: string | undefined): void {
     this.#paper = color;
     this.invalidate('L0');
+  }
+
+  /** The theme the page is drawn in, with the page's color overrides applied. */
+  get theme(): Theme {
+    return this.#theme;
+  }
+
+  /** The marks L0 drew last, or null when no background is set or L0 has not painted yet. */
+  get backgroundPlan(): PatternPlan | null {
+    return this.#lastPlan;
+  }
+
+  /**
+   * Sets (or, with `undefined`, clears) the page background. The record is never touched: the core
+   * only reads it. A change of pattern, spacing or subdivisions repaints L0. A change of theme or
+   * color override repaints every layer, because every layer resolves its colors against the
+   * theme (section 10.8). An identical background is ignored.
+   */
+  setBackground(background: PageBackground | undefined): void {
+    const previous = this.#background;
+    if (previous === background) return;
+    this.#background = background;
+    if (background !== undefined) this.#theme = resolvePageTheme(background);
+    else this.#theme = getTheme('light');
+    const themeChanged =
+      previous === undefined ||
+      background === undefined ||
+      previous.theme !== background.theme ||
+      !sameColorRef(previous.colorOverride, background.colorOverride) ||
+      !sameColorRef(previous.patternColorOverride, background.patternColorOverride);
+    if (themeChanged) this.invalidateAll();
+    else this.invalidate('L0');
   }
 
   /** Marks a layer dirty and asks for a frame. */
