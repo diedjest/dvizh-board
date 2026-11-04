@@ -1,0 +1,76 @@
+/**
+ * Command contracts (ARCHITECTURE.md section 11.4).
+ */
+import type { PageId } from '@dvizh/schema';
+import type { DocStore } from '@dvizh/store';
+import type { CameraController } from '../camera/controller';
+import type { CasProvider, MathGraph, SceneQuery, SnapEngine } from '../services';
+import type { SessionState, ToolId } from '../session/state';
+import type { SessionStore } from '../session/store';
+import type { ToolManager } from '../tools/manager';
+
+export type CommandId = string;
+
+/**
+ * A read-only picture of the engine for `when` guards: cheap to build, safe to keep, and enough to
+ * decide whether a command applies. A guard never reaches into the engine itself.
+ */
+export interface EngineSnapshot {
+  readonly session: SessionState;
+  readonly pageId: PageId | null;
+  /** The tool receiving events (a temporary eraser override shows here). */
+  readonly activeTool: ToolId | null;
+  /** Ids of the registered tools. */
+  readonly toolIds: readonly ToolId[];
+  /** A tool state or a gesture is mid-interaction. */
+  readonly interacting: boolean;
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+  readonly readOnly: boolean;
+}
+
+/**
+ * The engine as a command sees it: the parts a command may use. `BoardEngine` implements it.
+ * It is declared here rather than imported as the class, because `BoardEngine` owns the registry
+ * and a type import back to it would be a dependency cycle. A later milestone that needs another
+ * part of the engine adds it here.
+ */
+export interface CommandEngine {
+  readonly store: DocStore;
+  readonly session: SessionStore;
+  readonly camera: CameraController;
+  readonly tools: ToolManager;
+  readonly graph: MathGraph;
+  readonly snap: SnapEngine;
+  readonly cas: CasProvider;
+  readonly scene: SceneQuery;
+  /** Esc: cancels a gesture or the active tool state, else leaves plane focus. */
+  cancelInteraction(): boolean;
+  /** Runs another command by id, as the UI would. */
+  dispatch(id: CommandId, args?: unknown): Promise<void>;
+}
+
+export interface Command<A = void> {
+  readonly id: CommandId;
+  /** Translation key of the label; the UI resolves it with `t()`. */
+  readonly labelKey: string;
+  /** Default shortcut(s) as chord text such as `Ctrl+Shift+Z`. Falls back to Appendix C. */
+  readonly shortcut?: string | readonly string[];
+  /** The command applies only when this returns true. Absent means always. */
+  readonly when?: (s: EngineSnapshot) => boolean;
+  /** Holding the shortcut repeats the command (zoom, undo). Default false. */
+  readonly repeatable?: boolean;
+  run(engine: CommandEngine, args: A): void | Promise<void>;
+}
+
+/** What `execute` did. `disabled` means the command exists but its `when` guard said no. */
+export type CommandOutcome = 'ran' | 'disabled';
+
+/** A command as the palette and menus see it. */
+export interface CommandInfo {
+  readonly id: CommandId;
+  readonly labelKey: string;
+  /** Canonical chord text of every binding, in order. */
+  readonly shortcuts: readonly string[];
+  readonly enabled: boolean;
+}

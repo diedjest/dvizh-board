@@ -115,6 +115,23 @@ export class OpenBoard {
     options: OpenBoardOptions,
   ): Promise<{ board: OpenBoard; unbindLifecycle: () => void }> {
     const manager = await PersistenceManager.open(session, options);
+    return OpenBoard.#start(id, manager, options);
+  }
+
+  /** Like `open`, for a caller that holds only the session: the board id is read from its `meta`. */
+  static async openSession(
+    session: BoardSession,
+    options: OpenBoardOptions,
+  ): Promise<{ board: OpenBoard; unbindLifecycle: () => void }> {
+    const manager = await PersistenceManager.open(session, options);
+    return OpenBoard.#start(manager.meta.id, manager, options);
+  }
+
+  static async #start(
+    id: BoardId,
+    manager: PersistenceManager,
+    options: OpenBoardOptions,
+  ): Promise<{ board: OpenBoard; unbindLifecycle: () => void }> {
     const { store, meta } = manager;
     const records = store.getSnapshot().records;
     let boardRecord = records.find((r) => r.typeName === 'board') as BoardRecord | undefined;
@@ -145,6 +162,21 @@ export class OpenBoard {
 
   get view(): BoardView {
     return this.#view;
+  }
+
+  /** The document. Only the engine writes to it (`store.transact`); the UI goes through commands. */
+  get store(): DocStore {
+    return this.#manager.store;
+  }
+
+  /** The session state saved by an earlier run (`meta.session_state`), or `null`. */
+  get savedSessionState(): Uint8Array | null {
+    return this.#manager.meta.sessionState;
+  }
+
+  /** Saves the device-local session state next to the board; see `PersistenceManager`. */
+  saveSessionState(bytes: Uint8Array): Promise<void> {
+    return this.#manager.writeSessionState(bytes);
   }
 
   /** Calls `listener` after the view changes. Returns the unsubscribe function. */

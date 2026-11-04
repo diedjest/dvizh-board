@@ -378,6 +378,19 @@ export class PersistenceManager {
   }
 
   /**
+   * Writes the device-local session state into `meta` (section 8: the session tier is saved to
+   * board `meta`). It is not part of the document: no op, no undo step, not synced. The write is
+   * queued behind any document write in flight, so the session is never closed under it. Does
+   * nothing for a read-only or closing board.
+   */
+  writeSessionState(bytes: Uint8Array): Promise<void> {
+    if (this.readOnly || this.#closing !== null) return Promise.resolve();
+    const run = this.#chain.then(() => this.#session.setMeta('session_state', bytes));
+    this.#chain = run.catch(() => undefined);
+    return run;
+  }
+
+  /**
    * Flushes, writes a final snapshot if anything changed since the last one, and closes the
    * session. Edits made after this call are not saved. Rejects with the first failure, but the
    * session is closed regardless.

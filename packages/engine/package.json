@@ -9,21 +9,22 @@
   },
   "types": "./src/index.ts",
   "dependencies": {
-    "@dvizh/units": "workspace:*",
-    "@dvizh/schema": "workspace:*",
+    "@dvizh/cas": "workspace:*",
+    "@dvizh/draw": "workspace:*",
     "@dvizh/expr": "workspace:*",
     "@dvizh/geom2d": "workspace:*",
     "@dvizh/geom3d": "workspace:*",
-    "@dvizh/draw": "workspace:*",
-    "@dvizh/store": "workspace:*",
-    "@dvizh/plot": "workspace:*",
     "@dvizh/graph": "workspace:*",
-    "@dvizh/cas": "workspace:*",
-    "@dvizh/tex": "workspace:*",
     "@dvizh/ink": "workspace:*",
+    "@dvizh/platform": "workspace:*",
+    "@dvizh/plot": "workspace:*",
     "@dvizh/render": "workspace:*",
     "@dvizh/render3d": "workspace:*",
+    "@dvizh/schema": "workspace:*",
     "@dvizh/snap": "workspace:*",
-    "@dvizh/platform": "workspace:*"
+    "@dvizh/store": "workspace:*",
+    "@dvizh/tex": "workspace:*",
+    "@dvizh/units": "workspace:*",
+    "zustand": "^5.0.16"
   }
 }
