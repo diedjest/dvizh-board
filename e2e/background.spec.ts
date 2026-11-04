@@ -136,7 +136,11 @@ test.describe('every pattern in every theme at three zoom levels', () => {
           expect(s.theme.name).toBe(theme);
           await expect(page).toHaveScreenshot(`${pattern}-${theme}-zoom-${zoom}.png`, {
             animations: 'disabled',
-            maxDiffPixelRatio: 0.002,
+            // Playwright's default per-pixel threshold (0.2) treats a faint pattern line on paper as
+            // equal to bare paper, so every baseline would pass with the pattern removed. Compare
+            // exactly (a handful of pixels of slack for anti-aliasing noise).
+            threshold: 0,
+            maxDiffPixels: 8,
           });
         }
         expect(problems).toEqual([]);
@@ -466,7 +470,7 @@ test.describe('pan and zoom', () => {
         await show(page, { pattern, theme: 'light', spacing: 24, subdivisions: 5 }, zoom, size);
         await expect(page).toHaveScreenshot(
           `sweep-${pattern}-${String(i).padStart(2, '0')}-zoom-${zoom}.png`,
-          { animations: 'disabled', maxDiffPixelRatio: 0.002 },
+          { animations: 'disabled', threshold: 0, maxDiffPixels: 8 },
         );
       }
     }
