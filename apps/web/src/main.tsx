@@ -7,8 +7,9 @@ if (container === null) {
   throw new Error('Missing #root element');
 }
 
-// Development only: `/?harness=render` or `/?harness=background` mounts the render core on its own,
-// without the React app, so the Playwright tests can count frames, take screenshots and read canvases.
+// Development only: `/?harness=render`, `/?harness=background` or `/?harness=engine` mounts the
+// render core (or the board engine) on its own, without the React app, so the Playwright tests can
+// count frames, take screenshots, read canvases and drive input.
 // The `DEV` guard makes the bundler drop this branch, and the harness modules with it, from
 // production builds.
 const harness = import.meta.env.DEV
@@ -21,6 +22,10 @@ if (harness === 'render') {
 } else if (harness === 'background') {
   void import('./harness/background-harness').then(({ mountBackgroundHarness }) =>
     mountBackgroundHarness(container),
+  );
+} else if (harness === 'engine') {
+  void import('./harness/engine-harness').then(({ mountEngineHarness }) =>
+    mountEngineHarness(container),
   );
 } else {
   mountApp(container, { platform: createWebPlatform() });

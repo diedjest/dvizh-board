@@ -2,7 +2,9 @@
  * @dvizh/engine: BoardEngine, tools, input, selection, commands, plot scheduling.
  *
  * So far: persistence (`PersistenceManager`), the board library, and the open-board handle the UI
- * drives. The rest arrives with the milestones that own it.
+ * drives (M03b); and the engine skeleton (M05a): `BoardEngine`, `SessionStore`, the input
+ * pipeline, the tool framework with the Select and Hand tools, `CommandRegistry` with the
+ * Appendix C shortcuts, and the camera. The rest arrives with the milestones that own it.
  */
 export { OpenBoard, MAX_TITLE_LENGTH, normalizeTitle } from './board';
 export type {
@@ -27,3 +29,119 @@ export type {
   PersistenceStatus,
   ReadOnlyReason,
 } from './persistence/types';
+
+// --- Engine skeleton (M05a) ---
+export { BoardEngine, EngineDisposedError } from './engine';
+export type { EngineDeps, EngineErrorSite, EngineOptions, Registries } from './engine';
+export { BoardRenderer } from './renderer';
+export type { BoardRendererOptions } from './renderer';
+
+export {
+  CasUnavailableError,
+  NULL_CAS_PROVIDER,
+  NULL_HUD,
+  NULL_MATH_GRAPH,
+  NULL_SCENE,
+  NULL_SNAP_ENGINE,
+  nullServiceNames,
+  nullServices,
+} from './services';
+export type {
+  CasProvider,
+  EngineServices,
+  HudHandle,
+  Implementation,
+  MathGraph,
+  OverlayHandle,
+  SceneQuery,
+  SnapEngine,
+  SnapResult,
+} from './services';
+
+export { SessionStore } from './session/store';
+export type { SessionListener } from './session/store';
+export {
+  DEFAULT_SESSION_DEBOUNCE_MS,
+  DEFAULT_SESSION_MAX_WAIT_MS,
+  SessionPersistence,
+} from './session/persist';
+export type { SessionPersistenceOptions } from './session/persist';
+export {
+  DEFAULT_TOOL,
+  SESSION_FORMAT_VERSION,
+  decodeSession,
+  encodeSession,
+  initialSessionState,
+} from './session/state';
+export type { CameraSnapshot, PersistedSession, SessionState, ToolId } from './session/state';
+
+export { CameraController, ZOOM_STEP } from './camera/controller';
+export type { CameraListener } from './camera/controller';
+export { FIT_MARGIN_PX, FIT_MAX_ZOOM, fitCamera } from './camera/fit';
+export type { FitOptions, ViewportSize } from './camera/fit';
+
+export {
+  DEFAULT_WHEEL_ZOOM_SENSITIVITY,
+  GestureRecognizer,
+  MAX_WHEEL_ZOOM_DELTA,
+} from './input/gestures';
+export type { CameraSink, GestureOptions, PointerVerdict } from './input/gestures';
+export { attachInput, hostOrigin, isEditableElement } from './input/dom';
+export type { AttachInputOptions, InputHost } from './input/dom';
+export {
+  InvalidChordError,
+  canonicalChord,
+  chordFromEvent,
+  formatChord,
+  parseChord,
+} from './input/keys';
+export type { Chord } from './input/keys';
+export {
+  CLICK_SLOP_PX,
+  DOUBLE_CLICK_MS,
+  DOUBLE_CLICK_SLOP_PX,
+  EventNormalizer,
+  WHEEL_LINE_PX,
+  WHEEL_PAGE_PX,
+} from './input/normalizer';
+export type { NormalizerOptions } from './input/normalizer';
+export { DEFAULT_HOVER_TIMEOUT_MS, PalmRejector } from './input/palm';
+export type { PalmRejectorOptions } from './input/palm';
+export { InputPipeline } from './input/pipeline';
+export type { InputPipelineOptions } from './input/pipeline';
+export { NO_MODIFIERS } from './input/types';
+export type {
+  BoardKeyEvent,
+  BoardPointerEvent,
+  BoardPointerType,
+  BoardWheelEvent,
+  Modifiers,
+  PointerKind,
+  PointerSample,
+  RawKeyEvent,
+  RawPointerEvent,
+  RawPointerSample,
+  RawPointerType,
+  RawWheelEvent,
+} from './input/types';
+
+export { IDLE, Tool, ToolState } from './tools/tool';
+export type { ToolCommands, ToolContext, ToolStateClass } from './tools/tool';
+export { ERASER_TOOL_ID, ToolManager, UnknownToolError } from './tools/manager';
+export type { ToolErrorSite, ToolFactory, ToolManagerOptions } from './tools/manager';
+export { HandPanning, HandTool } from './tools/hand';
+export { SelectTool } from './tools/select';
+
+export { BUILTIN_COMMAND_LABEL_KEYS, registerBuiltinCommands } from './commands/builtin';
+export type { ZoomFitArgs } from './commands/builtin';
+export { DEFAULT_SHORTCUTS } from './commands/keymap';
+export { CommandRegistry, DuplicateCommandError, UnknownCommandError } from './commands/registry';
+export type { CommandHost } from './commands/registry';
+export type {
+  Command,
+  CommandEngine,
+  CommandId,
+  CommandInfo,
+  CommandOutcome,
+  EngineSnapshot,
+} from './commands/types';
