@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import chalkboard from '../../../assets/themes/chalkboard.json';
 import dark from '../../../assets/themes/dark.json';
 import light from '../../../assets/themes/light.json';
-import { COLOR_TOKENS, THEME_NAMES, ThemeSchema, type ThemeName } from '../src/index';
+import {
+  COLOR_TOKENS,
+  THEMES,
+  THEME_NAMES,
+  ThemeSchema,
+  getTheme,
+  type ThemeName,
+} from '../src/index';
 
 const THEME_FILES: Record<ThemeName, unknown> = { light, dark, chalkboard };
 
@@ -86,6 +93,37 @@ describe('default themes (assets/themes)', () => {
       { ...light, colors: { ...(light['colors'] as object), 'ink.pink': '#FF00FFFF' } },
     ]) {
       expect(ThemeSchema.safeParse(bad).success).toBe(false);
+    }
+  });
+});
+
+describe('THEMES and getTheme', () => {
+  it('load every shipped theme file, validated and named after its key', () => {
+    expect(Object.keys(THEMES).sort()).toEqual([...THEME_NAMES].sort());
+    for (const name of THEME_NAMES) {
+      expect(THEMES[name].name).toBe(name);
+      expect(THEMES[name]).toEqual(THEME_FILES[name]);
+      expect(Object.keys(THEMES[name].colors).sort()).toEqual([...COLOR_TOKENS].sort());
+    }
+  });
+
+  it('are deeply frozen, so no caller can recolor a theme at runtime', () => {
+    expect(Object.isFrozen(THEMES)).toBe(true);
+    for (const name of THEME_NAMES) {
+      const theme = THEMES[name];
+      expect(Object.isFrozen(theme)).toBe(true);
+      expect(Object.isFrozen(theme.colors)).toBe(true);
+      expect(Object.isFrozen(theme.background)).toBe(true);
+      expect(() => {
+        (theme.colors as Record<string, string>)['ink.default'] = '#FF0000FF';
+      }).toThrow(TypeError);
+    }
+  });
+
+  it('getTheme returns the named theme and falls back to light for corrupt names', () => {
+    for (const name of THEME_NAMES) expect(getTheme(name)).toBe(THEMES[name]);
+    for (const bad of ['sepia', '', '__proto__', 'constructor', 'toString']) {
+      expect(getTheme(bad as ThemeName)).toBe(THEMES.light);
     }
   });
 });
