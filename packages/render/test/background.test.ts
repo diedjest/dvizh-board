@@ -158,6 +158,34 @@ describe('drawBackground', () => {
     expect(first[1]).toBeCloseTo(0, 5);
   });
 
+  it('draws a crowded dot field as equal-area squares, which are far cheaper to build', () => {
+    const dc = new RecordingDc();
+    const plan = drawBackground(dc, {
+      background: background({ pattern: 'dots', spacing: 10 }),
+      camera: CAMERA,
+      ...VIEW,
+    });
+    expect(plan.dotCount).toBeGreaterThan(1500);
+    const dots = dc.fills[1]!;
+    // One moveTo and three lineTo per dot, and the square has the area of the circle.
+    expect(dots.path.cmds).toHaveLength(plan.dotCount * 4);
+    const c = dots.path.coords;
+    const side = c[2]! - c[0]!;
+    expect(side * side).toBeCloseTo(Math.PI * plan.dotRadius ** 2, 5);
+    expect(c[5]! - c[3]!).toBeCloseTo(side, 6);
+  });
+
+  it('never emits close commands in the many-subpath paths (Path2D.closePath is quadratic)', () => {
+    for (const pattern of ['dots', 'isoDots', 'grid', 'hex', 'polar'] as const) {
+      const { dc } = paint({ pattern, spacing: 20 }, { x: -400, y: -300, zoom: 1 });
+      const marks = [...dc.fills.slice(1), ...dc.strokes]; // the first fill is the paper
+      expect(marks.length, pattern).toBeGreaterThan(0);
+      for (const call of marks) {
+        expect(call.path.cmds.includes(PATH_CMD.close), pattern).toBe(false);
+      }
+    }
+  });
+
   it('draws polar circles as arcs of cubic segments no longer than 30 degrees', () => {
     const { dc, plan } = paint({ pattern: 'polar', spacing: 100 }, { x: -400, y: -300, zoom: 1 });
     const circle = dc.strokes.find((c) => c.path.cmds.includes(PATH_CMD.cubicTo))!;

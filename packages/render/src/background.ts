@@ -8,7 +8,12 @@
 import { PathBuilder, type DrawContext, type PathData } from '@dvizh/draw';
 import type { PageBackground, Theme } from '@dvizh/schema';
 import type { CameraState } from './camera';
-import { planBackground, type PatternBatch, type PatternPlan } from './background-plan';
+import {
+  planBackground,
+  type DotShape,
+  type PatternBatch,
+  type PatternPlan,
+} from './background-plan';
 import { resolvePageTheme } from './theme';
 
 /**
@@ -61,13 +66,34 @@ function strokePathOf(batch: PatternBatch): PathData | null {
   return path.build();
 }
 
-/** The dots of a batch as one filled path: a small circle each. Null when the batch has none. */
-function dotPathOf(batch: PatternBatch, radius: number): PathData | null {
+/**
+ * The dots of a batch as one filled path. Null when the batch has none. A crowded field (see
+ * `MAX_CIRCLE_DOTS`) uses squares of the same area: at a radius of one CSS pixel the two cover the
+ * same share of every pixel they touch, and a square costs a third of a circle to build and fill,
+ * which matters when a zoomed-out page repaints tens of thousands of dots on every pan step.
+ *
+ * Subpaths are not closed explicitly: filling closes an open subpath, and `Path2D.closePath` is
+ * quadratic in the size of the path in Chromium (40,000 closed circles took 9 s to build, against 10
+ * ms without the `close`).
+ */
+function dotPathOf(batch: PatternBatch, radius: number, shape: DotShape): PathData | null {
   const { dots } = batch;
   if (dots.length === 0) return null;
   const path = new PathBuilder();
+  const asSquares = shape === 'square';
+  const half = (radius * Math.sqrt(Math.PI)) / 2;
   for (let i = 0; i + 1 < dots.length; i += 2) {
-    path.circle(dots[i] as number, dots[i + 1] as number, radius);
+    const x = dots[i] as number;
+    const y = dots[i + 1] as number;
+    if (asSquares) {
+      path
+        .moveTo(x - half, y - half)
+        .lineTo(x + half, y - half)
+        .lineTo(x + half, y + half)
+        .lineTo(x - half, y + half);
+    } else {
+      path.moveTo(x + radius, y).arc(x, y, radius, 0, 2 * Math.PI);
+    }
   }
   return path.build();
 }
@@ -87,7 +113,7 @@ export function paintPattern(dc: DrawContext, plan: PatternPlan, theme: Theme): 
         join: 'miter',
       });
     }
-    const dots = dotPathOf(batch, plan.dotRadius);
+    const dots = dotPathOf(batch, plan.dotRadius, plan.dotShape);
     if (dots !== null) dc.fillPath(dots, { color, opacity: batch.alpha });
   }
 }

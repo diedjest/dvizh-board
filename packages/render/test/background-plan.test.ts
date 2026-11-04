@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   LOD_FULL_PX,
   LOD_ZERO_PX,
+  MAX_CIRCLE_DOTS,
   MAX_ZOOM,
   MIN_ZOOM,
   MINOR_ALPHA,
@@ -663,6 +664,30 @@ describe('planBackground: dots and isoDots', () => {
     expect(xs[1]! - xs[0]!).toBeCloseTo(10, 9);
   });
 
+  it('picks circles or squares from the expected count, so panning never changes the shape', () => {
+    for (const pattern of ['dots', 'isoDots'] as const) {
+      // Few dots: circles. Many: squares.
+      expect(plan(pattern, { spacing: 100 }).dotShape).toBe('circle');
+      expect(plan(pattern, { spacing: 10 }).dotShape).toBe('square');
+      // A spacing at which the number of dots in view straddles the threshold as the camera moves.
+      const w = VIEW.cssWidth;
+      const h = VIEW.cssHeight;
+      const cell =
+        pattern === 'dots'
+          ? Math.sqrt((w * h) / MAX_CIRCLE_DOTS)
+          : Math.sqrt((w * h) / (MAX_CIRCLE_DOTS * (SQRT3 / 2)));
+      const shapes = new Set<string>();
+      const counts = new Set<number>();
+      for (let i = 0; i < 60; i += 1) {
+        const p = plan(pattern, { spacing: cell, camera: { x: i * 3.7, y: i * 1.3, zoom: 1 } });
+        shapes.add(p.dotShape);
+        counts.add(p.dotCount);
+      }
+      expect(counts.size, pattern).toBeGreaterThan(1);
+      expect(shapes.size, pattern).toBe(1);
+    }
+  });
+
   it('isoDots forms a triangular lattice: six neighbours at the lattice side', () => {
     const side = 50;
     const zoom = 1.2;
@@ -870,7 +895,7 @@ describe('planBackground: bounded work at minimum zoom', () => {
     ['lined', 1],
     ['isometric', 3],
   ] as const)(
-    '%s has at most one line per 6 px per family at 2%% zoom, whatever the spacing',
+    '%s has at most one line per 6 px per family at minimum zoom, whatever the spacing',
     (pattern, families) => {
       for (const spacing of [1, 8, 40, 100, 1000]) {
         for (const subdivisions of [1, 5, 10]) {
@@ -1102,5 +1127,71 @@ describe('planBackground: pan without drift', () => {
         expect(match!.alpha).toBeCloseTo(a.alpha, 9);
       }
     }
+  });
+});
+
+describe('planBackground: zoom sweep without pops', () => {
+  /** Strength-weighted length of line and arc marks, plus strength-weighted dot area. */
+  function ink(p: PatternPlan): number {
+    let total = 0;
+    for (const b of p.batches) {
+      let length = 0;
+      for (let i = 0; i + 3 < b.segments.length; i += 4) {
+        length += Math.hypot(
+          b.segments[i + 2]! - b.segments[i]!,
+          b.segments[i + 3]! - b.segments[i + 1]!,
+        );
+      }
+      for (let i = 0; i + 4 < b.arcs.length; i += 5)
+        length += b.arcs[i + 2]! * (b.arcs[i + 4]! - b.arcs[i + 3]!);
+      total += b.alpha * (length * p.lineWidth + (b.dots.length / 2) * Math.PI * p.dotRadius ** 2);
+    }
+    return total;
+  }
+
+  const SIZE = { cssWidth: 1000, cssHeight: 1000 };
+  /** Zoom steps of 0.5%, centered on the viewport, from 60% to the 2% minimum. */
+  function sweep(measure: (zoom: number) => number): { worst: number; at: number } {
+    let previous = measure(0.6);
+    let worst = 0;
+    let at = 0;
+    for (let zoom = 0.6 / 1.005; zoom >= MIN_ZOOM; zoom /= 1.005) {
+      const value = measure(zoom);
+      const step = Math.abs(value - previous) / Math.max(value, previous, 1e-12);
+      if (step > worst) {
+        worst = step;
+        at = zoom;
+      }
+      previous = value;
+    }
+    return { worst, at };
+  }
+
+  it.each(ALL_PATTERNS.filter((p) => p !== 'blank'))(
+    '%s: the drawn ink changes by under 6% per 0.5% of zoom, across every doubling',
+    (pattern) => {
+      const { worst, at } = sweep((zoom) =>
+        ink(
+          plan(pattern, {
+            ...SIZE,
+            spacing: 24,
+            subdivisions: 5,
+            camera: { x: -500 / zoom, y: -500 / zoom, zoom },
+          }),
+        ),
+      );
+      expect(worst, `at zoom ${at}`).toBeLessThan(0.06);
+    },
+  );
+
+  it('the same measure catches a rule that doubles the spacing abruptly at 8 px', () => {
+    const naive = (zoom: number): number => {
+      let spacing = 24;
+      while (spacing * zoom < LOD_FULL_PX) spacing *= 2;
+      return ink(
+        plan('grid', { ...SIZE, spacing, camera: { x: -500 / zoom, y: -500 / zoom, zoom } }),
+      );
+    };
+    expect(sweep(naive).worst).toBeGreaterThan(0.3);
   });
 });

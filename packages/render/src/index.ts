@@ -10,6 +10,7 @@ export { drawBackground, paintPattern } from './background';
 export type { BackgroundPaint } from './background';
 export {
   DOT_RADIUS_CSS,
+  MAX_CIRCLE_DOTS,
   LOD_FULL_PX,
   LOD_ZERO_PX,
   MINOR_ALPHA,

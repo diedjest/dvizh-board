@@ -83,12 +83,23 @@ export interface PatternBatch {
   readonly dots: Float64Array;
 }
 
+/**
+ * Dots are circles up to this many per viewport and equal-area squares beyond (see `dotShape`).
+ * The decision uses the expected count (viewport area over cell area), never the count of the
+ * batch, so panning cannot flip it and make dots change shape under the cursor.
+ */
+export const MAX_CIRCLE_DOTS = 1500;
+
+export type DotShape = 'circle' | 'square';
+
 export interface PatternPlan {
   readonly pattern: PatternName;
   /** Line width in CSS px: a whole number of device pixels. */
   readonly lineWidth: number;
   /** Dot radius in CSS px. */
   readonly dotRadius: number;
+  /** How to draw the dots: a circle each, or a square of the same area when they are crowded. */
+  readonly dotShape: DotShape;
   readonly batches: readonly PatternBatch[];
   /** Segments plus arcs, over all batches. */
   readonly lineCount: number;
@@ -156,7 +167,12 @@ class PlanBuilder {
     return batch;
   }
 
-  build(pattern: PatternName, lineWidth: number, dotRadius: number): PatternPlan {
+  build(
+    pattern: PatternName,
+    lineWidth: number,
+    dotRadius: number,
+    dotShape: DotShape,
+  ): PatternPlan {
     const batches: PatternBatch[] = [];
     let lineCount = 0;
     let dotCount = 0;
@@ -171,7 +187,7 @@ class PlanBuilder {
       lineCount += b.segments.length / 4 + b.arcs.length / 5;
       dotCount += b.dots.length / 2;
     }
-    return { pattern, lineWidth, dotRadius, batches, lineCount, dotCount };
+    return { pattern, lineWidth, dotRadius, dotShape, batches, lineCount, dotCount };
   }
 }
 
@@ -390,10 +406,15 @@ function indexRange(lo: number, hi: number, step: number): [number, number] {
   return [Math.ceil(lo / step), Math.floor(hi / step)];
 }
 
-function planDots(plan: PlanBuilder, frame: Frame, input: PlanInput): void {
+/** Circles while the viewport holds few dots, squares of the same area when it holds many. */
+function dotShapeFor(input: PlanInput, cellAreaPx: number): DotShape {
+  return (input.cssWidth * input.cssHeight) / cellAreaPx > MAX_CIRCLE_DOTS ? 'square' : 'circle';
+}
+
+function planDots(plan: PlanBuilder, frame: Frame, input: PlanInput): DotShape {
   const px = input.spacing * frame.zoom;
   let level = lodLevel(px);
-  if (level < 0) return;
+  if (level < 0) return 'circle';
   const wxLo = frame.camX + frame.xMin / frame.zoom;
   const wxHi = frame.camX + frame.xMax / frame.zoom;
   const wyLo = frame.camY + frame.yMin / frame.zoom;
@@ -421,14 +442,16 @@ function planDots(plan: PlanBuilder, frame: Frame, input: PlanInput): void {
       (alpha < 1 && odd ? fade : full).dots.push(x, y);
     }
   }
+  const cellPx = step * frame.zoom;
+  return dotShapeFor(input, cellPx * cellPx);
 }
 
-function planIsoDots(plan: PlanBuilder, frame: Frame, input: PlanInput): void {
+function planIsoDots(plan: PlanBuilder, frame: Frame, input: PlanInput): DotShape {
   // Lattice points i * u + j * v with u = (0, s) and v = (s * sqrt(3) / 2, s / 2): columns a
   // distance h = s * sqrt(3) / 2 apart, every other column shifted down by half a side.
   const px = ((input.spacing * SQRT3) / 2) * frame.zoom;
   let level = lodLevel(px);
-  if (level < 0) return;
+  if (level < 0) return 'circle';
   const wxLo = frame.camX + frame.xMin / frame.zoom;
   const wxHi = frame.camX + frame.xMax / frame.zoom;
   const wyLo = frame.camY + frame.yMin / frame.zoom;
@@ -458,6 +481,8 @@ function planIsoDots(plan: PlanBuilder, frame: Frame, input: PlanInput): void {
       (alpha < 1 && odd ? fade : full).dots.push(x, y);
     }
   }
+  const sidePx = side * frame.zoom;
+  return dotShapeFor(input, sidePx * ((sidePx * SQRT3) / 2));
 }
 
 /** Number of flat-top cells of circumradius `side` that cover a world rectangle (an estimate, rounded up). */
@@ -685,6 +710,7 @@ const EMPTY_PLAN = (pattern: PatternName): PatternPlan => ({
   pattern,
   lineWidth: 1,
   dotRadius: DOT_RADIUS_CSS,
+  dotShape: 'circle',
   batches: [],
   lineCount: 0,
   dotCount: 0,
@@ -720,6 +746,7 @@ export function planBackground(input: PlanInput): PatternPlan {
     yMax: input.cssHeight + PLAN_MARGIN_PX,
   };
   const plan = new PlanBuilder();
+  let dotShape: DotShape = 'circle';
   switch (pattern) {
     case 'grid':
     case 'graph':
@@ -728,10 +755,10 @@ export function planBackground(input: PlanInput): PatternPlan {
       planLines(plan, frame, input);
       break;
     case 'dots':
-      planDots(plan, frame, input);
+      dotShape = planDots(plan, frame, input);
       break;
     case 'isoDots':
-      planIsoDots(plan, frame, input);
+      dotShape = planIsoDots(plan, frame, input);
       break;
     case 'polar':
       planPolar(plan, frame, input);
@@ -740,5 +767,5 @@ export function planBackground(input: PlanInput): PatternPlan {
       planHex(plan, frame, input);
       break;
   }
-  return plan.build(pattern, lineDevice / ratio, DOT_RADIUS_CSS);
+  return plan.build(pattern, lineDevice / ratio, DOT_RADIUS_CSS, dotShape);
 }
