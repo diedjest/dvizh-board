@@ -325,6 +325,21 @@ describe('InputPipeline: robustness', () => {
     await e.dispose();
   });
 
+  it('runs shortcuts from the physical key on a Russian layout (K-M05a-1)', async () => {
+    const rig = await openEngine();
+    const e = rig.engine;
+    e.tools.activate('hand');
+    // V (select) is the Russian letter м on the same physical key.
+    expect(e.input.keyDown(key('down', 'м', { code: 'KeyV' }))).toBe(true);
+    expect(e.tools.activeId).toBe('select');
+    // H (hand) is р.
+    expect(e.input.keyDown(key('down', 'р', { code: 'KeyH' }))).toBe(true);
+    expect(e.tools.activeId).toBe('hand');
+    // A letter with no shortcut on that physical key is not handled.
+    expect(e.input.keyDown(key('down', 'й', { code: 'KeyQ' }))).toBe(false);
+    await e.dispose();
+  });
+
   it('passes keys that are neither gestures nor shortcuts to the active tool', async () => {
     const { engine, log } = await withRecorder();
     expect(engine.input.keyDown(key('down', 'Shift', { shiftKey: true }))).toBe(false);

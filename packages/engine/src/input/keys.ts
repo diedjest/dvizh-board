@@ -113,10 +113,47 @@ export function canonicalChord(text: string): string {
   return formatChord(parseChord(text));
 }
 
-/** The chord a key-down event spells, or `null` for a bare modifier or an unusable key. */
-export function chordFromEvent(e: Pick<BoardKeyEvent, 'key' | 'modifiers'>): string | null {
+/**
+ * The key token for a physical key (`KeyboardEvent.code`), for the keys shortcuts use: letters,
+ * digits and the punctuation of Appendix C. `undefined` for any other code.
+ */
+function tokenFromCode(code: string | undefined): string | undefined {
+  if (code === undefined) return undefined;
+  const letter = /^Key([A-Z])$/.exec(code);
+  if (letter !== null) return letter[1]!.toLowerCase();
+  const digit = /^Digit([0-9])$/.exec(code);
+  if (digit !== null) return digit[1];
+  switch (code) {
+    case 'Period':
+      return '.';
+    case 'Minus':
+      return 'Minus';
+    case 'Equal':
+      return '=';
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * True for a key that is one letter outside the Latin script (`я`, `λ`, `ש`). On such a layout
+ * `key` names the layout's letter, not the shortcut's, so the physical key (`code`) decides.
+ * Latin letters with accents (`é` on AZERTY) are left alone: they are what the user typed.
+ */
+function isNonLatinLetter(key: string): boolean {
+  return [...key].length === 1 && /^\p{L}$/u.test(key) && !/^\p{Script=Latin}$/u.test(key);
+}
+
+/**
+ * The chord a key-down event spells, or `null` for a bare modifier or an unusable key. On a
+ * non-Latin layout the physical key (`code`) stands in for the character, so `Ctrl+Z` works on a
+ * Russian keyboard where `key` is `я`.
+ */
+export function chordFromEvent(
+  e: Pick<BoardKeyEvent, 'key' | 'modifiers'> & { readonly code?: string },
+): string | null {
   if (MODIFIER_KEYS.has(e.key) || IGNORED_KEYS.has(e.key)) return null;
-  const key = keyToken(e.key);
+  const key = (isNonLatinLetter(e.key) ? tokenFromCode(e.code) : undefined) ?? keyToken(e.key);
   if (key === undefined) return null;
   const m: Modifiers = e.modifiers;
   return formatChord({

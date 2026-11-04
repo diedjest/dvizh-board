@@ -251,6 +251,19 @@ describe('attachInput', () => {
     expect(space.defaultPrevented).toBe(true);
   });
 
+  it('passes the DOM event code through, so a Russian layout reaches the shortcut (K-M05a-1)', () => {
+    const { host, ran } = rig();
+    // `rig` binds H; on a Russian layout the physical H key types `р` with code KeyH.
+    const russian = keyEvent('keydown', 'р', { code: 'KeyH' });
+    host.dispatchEvent(russian);
+    expect(russian.defaultPrevented).toBe(true);
+    expect(ran).toHaveBeenCalledTimes(1);
+    // A Cyrillic letter on a key with no shortcut is not handled.
+    const other = keyEvent('keydown', 'й', { code: 'KeyQ' });
+    host.dispatchEvent(other);
+    expect(other.defaultPrevented).toBe(false);
+  });
+
   it('leaves keys typed into a text field alone', () => {
     const { host, ran } = rig();
     for (const tagName of ['INPUT', 'TEXTAREA', 'SELECT', 'MATH-FIELD']) {
