@@ -114,3 +114,39 @@ describe('chords', () => {
     );
   });
 });
+
+describe('chords on a non-Latin layout', () => {
+  const ctrl = mods({ ctrl: true });
+
+  it('uses the physical key when the layout types a non-Latin letter', () => {
+    // Russian (ЙЦУКЕН): Z -> я, V -> м, K -> л, H -> р, Y -> н; Period -> ю.
+    expect(chordFromEvent({ key: 'я', code: 'KeyZ', modifiers: ctrl })).toBe('Ctrl+z');
+    expect(chordFromEvent({ key: 'л', code: 'KeyK', modifiers: ctrl })).toBe('Ctrl+k');
+    expect(chordFromEvent({ key: 'м', code: 'KeyV', modifiers: NO_MODIFIERS })).toBe('v');
+    expect(
+      chordFromEvent({ key: 'Я', code: 'KeyZ', modifiers: mods({ ctrl: true, shift: true }) }),
+    ).toBe('Ctrl+Shift+z');
+    expect(chordFromEvent({ key: 'ю', code: 'Period', modifiers: NO_MODIFIERS })).toBe('.');
+    // Greek and Hebrew behave the same way.
+    expect(chordFromEvent({ key: 'ζ', code: 'KeyZ', modifiers: ctrl })).toBe('Ctrl+z');
+    expect(chordFromEvent({ key: 'ז', code: 'KeyZ', modifiers: ctrl })).toBe('Ctrl+z');
+  });
+
+  it('matches the registered shortcuts the same as the Latin layout', () => {
+    const latin = chordFromEvent({ key: 'z', code: 'KeyZ', modifiers: ctrl });
+    const russian = chordFromEvent({ key: 'я', code: 'KeyZ', modifiers: ctrl });
+    expect(russian).toBe(latin);
+  });
+
+  it('leaves Latin keys alone, including accented ones and other layouts', () => {
+    // Dvorak: the physical KeyZ types ';' and the physical KeyQ types "'"; `key` still wins.
+    expect(chordFromEvent({ key: 'z', code: 'KeyY', modifiers: ctrl })).toBe('Ctrl+z');
+    expect(chordFromEvent({ key: 'é', code: 'Digit2', modifiers: NO_MODIFIERS })).toBe('é');
+    expect(chordFromEvent({ key: '.', code: 'KeyE', modifiers: NO_MODIFIERS })).toBe('.');
+  });
+
+  it('keeps the typed letter when the code says nothing usable', () => {
+    expect(chordFromEvent({ key: 'я', modifiers: ctrl })).toBe('Ctrl+я');
+    expect(chordFromEvent({ key: 'я', code: 'Unidentified', modifiers: ctrl })).toBe('Ctrl+я');
+  });
+});

@@ -9,7 +9,7 @@
  * be read before any of these parts can exist. Parts that do not exist yet (graph, snap, cas, the
  * scene index, the HUD) are null implementations; see `services.ts`.
  */
-import type { Platform, BoardSession } from '@dvizh/platform';
+import type { BoardId, Platform, BoardSession } from '@dvizh/platform';
 import type { ItemId, PageRecord, SchemaRegistry } from '@dvizh/schema';
 import type { DocStore, PatchBatch } from '@dvizh/store';
 import { OpenBoard, type OpenBoardOptions } from './board';
@@ -235,6 +235,26 @@ export class BoardEngine implements CommandEngine {
     }
   }
 
+  /**
+   * Opens board `id` from the platform's repository and builds the engine over it: what the app
+   * does when the user picks a board. If anything fails the board session is closed again, so a
+   * failed open leaves the board free to be opened. Rejects with what the repository or the
+   * loader rejects with (`busy`, `not_found`, `BoardLoadError`).
+   */
+  static async openById(
+    deps: Omit<EngineDeps, 'board'>,
+    id: BoardId,
+    options: EngineOptions,
+  ): Promise<BoardEngine> {
+    const board = await deps.platform.boards.open(id);
+    try {
+      return await BoardEngine.open({ ...deps, board }, options);
+    } catch (error) {
+      await board.close().catch(() => undefined);
+      throw error;
+    }
+  }
+
   // --- Commands ------------------------------------------------------------------------------
 
   /**
@@ -258,6 +278,25 @@ export class BoardEngine implements CommandEngine {
       canUndo: this.store.canUndo,
       canRedo: this.store.canRedo,
       readOnly: this.board.view.readOnly,
+    };
+  }
+
+  /**
+   * Calls `listener` after anything `snapshot()` reports may have changed: a document change
+   * (undo availability), a session change (tool, selection, snapping) or a change of the open
+   * board (page, read-only). It is how a UI re-reads `snapshot()` without polling. Pointer-rate
+   * camera moves reach `session` too (the page's camera is saved there); a selector that does
+   * not read the camera simply returns the same value and nothing re-renders. Returns the
+   * unsubscribe function.
+   */
+  subscribe(listener: () => void): () => void {
+    const unsubscribes = [
+      this.store.subscribe(() => listener()),
+      this.session.subscribe(() => listener()),
+      this.board.subscribe(() => listener()),
+    ];
+    return () => {
+      for (const unsubscribe of unsubscribes) unsubscribe();
     };
   }
 

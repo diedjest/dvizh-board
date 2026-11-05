@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Camera } from '@dvizh/render';
+import { createSchemaRegistry } from '@dvizh/schema';
 import {
+  BoardEngine,
   CasUnavailableError,
   EngineDisposedError,
   UnknownCommandError,
@@ -9,6 +11,7 @@ import {
 } from '../src/index';
 import { key, raw } from './synthetic';
 import { groupItem, itemId, newLog, noErrors, openEngine, recordingTool, settle } from './rig';
+import { MemoryRepository } from './memory-platform';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -97,6 +100,43 @@ describe('BoardEngine: the facade of section 8.1', () => {
   });
 });
 
+describe('BoardEngine.openById', () => {
+  const deps = (repo: MemoryRepository) => ({
+    platform: { boards: repo } as never,
+    registries: { schema: createSchemaRegistry() },
+  });
+
+  it('opens the board the user picked', async () => {
+    const repo = new MemoryRepository();
+    const id = await repo.create({ title: 'Algebra', schemaVersion: 1, actorId: 'actor-1' });
+    const engine = await BoardEngine.openById(deps(repo), id, { initialPageTitle: 'Page 1' });
+    expect(engine.board.view.title).toBe('Algebra');
+    expect(engine.board.view.pages).toHaveLength(1);
+    await engine.dispose();
+  });
+
+  it('rejects for a board that does not exist, without opening a session', async () => {
+    const repo = new MemoryRepository();
+    await expect(
+      BoardEngine.openById(deps(repo), 'board:missing' as never, { initialPageTitle: 'Page 1' }),
+    ).rejects.toMatchObject({ code: 'not_found' });
+  });
+
+  it('closes the session again when loading fails, so the board can be opened later', async () => {
+    const repo = new MemoryRepository();
+    const id = await repo.create({ title: 'Algebra', schemaVersion: 1, actorId: 'actor-1' });
+    const board = repo.boards.get(id)!;
+    board.failNext.set('loadState', 1);
+    await expect(
+      BoardEngine.openById(deps(repo), id, { initialPageTitle: 'Page 1' }),
+    ).rejects.toBeDefined();
+    expect(board.callsOf('close')).toBe(1);
+    const again = await BoardEngine.openById(deps(repo), id, { initialPageTitle: 'Page 1' });
+    expect(again.board.view.title).toBe('Algebra');
+    await again.dispose();
+  });
+});
+
 describe('BoardEngine: commands', () => {
   it('runs each built-in command from dispatch', async () => {
     const rig = await openEngine();
@@ -175,6 +215,29 @@ describe('BoardEngine: commands', () => {
     expect(e.commands.canRun('edit.redo')).toBe(true);
     await e.dispatch('edit.redo');
     expect(e.store.get(itemId(1))).toBeDefined();
+    await e.dispose();
+  });
+
+  it('subscribe reports changes to what snapshot() shows, and stops when unsubscribed', async () => {
+    const rig = await openEngine();
+    const e = rig.engine;
+    const pageId = e.board.view.currentPageId!;
+    const heard = vi.fn();
+    const unsubscribe = e.subscribe(heard);
+    e.store.transact((tx) => tx.put(groupItem(pageId, 1)), { label: 'add' });
+    expect(heard).toHaveBeenCalled();
+    expect(e.snapshot().canUndo).toBe(true);
+    heard.mockClear();
+    e.session.setSnapEnabled(false);
+    expect(heard).toHaveBeenCalledTimes(1);
+    heard.mockClear();
+    e.board.dispatch({ type: 'page.add', title: 'Page 2' });
+    expect(heard).toHaveBeenCalled();
+    heard.mockClear();
+    unsubscribe();
+    e.session.setSnapEnabled(true);
+    e.store.undo();
+    expect(heard).not.toHaveBeenCalled();
     await e.dispose();
   });
 

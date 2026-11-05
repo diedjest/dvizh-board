@@ -89,6 +89,7 @@ export class CommandRegistry {
       labelKey: command.labelKey,
       shortcuts: this.shortcutsOf(command.id),
       enabled: this.#enabled(command, snapshot),
+      hidden: command.hidden === true,
     }));
   }
 

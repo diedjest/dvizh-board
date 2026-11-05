@@ -1,0 +1,453 @@
+/*
+ * Board screen layout (ARCHITECTURE.md section 14). The canvas takes whatever the chrome leaves:
+ *
+ *   top      TopBar
+ *   notice   read-only / problem banners (only when present)
+ *   rail     ToolRail | canvas (ContextBar floats over it) | RightDock
+ *   strip    PageStrip (toggleable)
+ *   status   StatusBar
+ */
+.dz-board {
+  display: grid;
+  height: 100%;
+  min-height: 0;
+  grid-template-columns: var(--dz-rail-w) minmax(0, 1fr) auto;
+  grid-template-rows: var(--dz-topbar-h) auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'top top top'
+    'notice notice notice'
+    'rail canvas dock'
+    'strip strip strip'
+    'status status status';
+  /* Tooltips and the dock handle reach past the edges; they must not make the page scrollable. */
+  overflow: hidden;
+  background: var(--dz-bg-app);
+}
+
+/* ---- TopBar ------------------------------------------------------------------------------ */
+.dz-topbar {
+  z-index: var(--dz-z-chrome);
+  display: grid;
+  grid-area: top;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--dz-sp-4);
+  align-items: center;
+  padding: 0 var(--dz-sp-3);
+  background: var(--dz-bg-chrome);
+  border-bottom: 1px solid var(--dz-border);
+}
+
+.dz-topbar__left,
+.dz-topbar__right {
+  display: flex;
+  gap: var(--dz-sp-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.dz-topbar__right {
+  justify-content: flex-end;
+}
+
+.dz-boardtitle {
+  min-width: 0;
+  margin: 0 var(--dz-sp-3);
+  overflow: hidden;
+  font-size: var(--dz-fs-lg);
+  font-weight: var(--dz-fw-medium);
+  line-height: var(--dz-lh-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dz-divider {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--dz-sp-2);
+  background: var(--dz-border-strong);
+}
+
+.dz-palette-trigger {
+  display: flex;
+  gap: var(--dz-sp-3);
+  align-items: center;
+  width: 320px;
+  max-width: 100%;
+  height: var(--dz-control);
+  padding: 0 var(--dz-sp-4) 0 var(--dz-sp-3);
+  color: var(--dz-text-muted);
+  text-align: left;
+  background: var(--dz-bg-app);
+  border: 1px solid var(--dz-border);
+  border-radius: var(--dz-radius-full);
+  transition:
+    background var(--dz-dur-fast) var(--dz-ease),
+    border-color var(--dz-dur-fast) var(--dz-ease);
+}
+
+.dz-palette-trigger:hover {
+  background: var(--dz-bg-hover);
+  border-color: var(--dz-border-strong);
+}
+
+.dz-palette-trigger__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dz-pagenav {
+  display: flex;
+  gap: var(--dz-sp-1);
+  align-items: center;
+}
+
+.dz-pagetitle {
+  width: 148px;
+  height: var(--dz-control);
+  padding: 0 var(--dz-sp-3);
+  color: var(--dz-text);
+  font-weight: var(--dz-fw-medium);
+  text-align: center;
+  text-overflow: ellipsis;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--dz-radius-md);
+}
+
+.dz-pagetitle:hover:not(:disabled) {
+  border-color: var(--dz-border-strong);
+}
+
+.dz-pagetitle:focus-visible {
+  background: var(--dz-bg-raised);
+  border-color: var(--dz-focus);
+  outline-offset: 0;
+}
+
+@media (width <= 1100px) {
+  .dz-palette-trigger {
+    width: var(--dz-control);
+    padding: 0;
+    justify-content: center;
+  }
+
+  .dz-palette-trigger__label,
+  .dz-palette-trigger .dz-kbd {
+    display: none;
+  }
+
+  .dz-pagetitle {
+    width: 110px;
+  }
+}
+
+/* ---- Notices ----------------------------------------------------------------------------- */
+.dz-notices {
+  grid-area: notice;
+}
+
+/* ---- ToolRail ---------------------------------------------------------------------------- */
+.dz-rail {
+  z-index: var(--dz-z-chrome);
+  display: flex;
+  flex-direction: column;
+  grid-area: rail;
+  gap: var(--dz-sp-2);
+  align-items: center;
+  padding: var(--dz-sp-3) 0;
+  background: var(--dz-bg-chrome);
+  border-right: 1px solid var(--dz-border);
+}
+
+.dz-rail__sep {
+  width: 20px;
+  height: 1px;
+  margin: var(--dz-sp-2) 0;
+  background: var(--dz-border);
+}
+
+.dz-toolgroup {
+  position: relative;
+  display: flex;
+}
+
+/* A group with a flyout carries a corner mark; the mark is decoration, not a second target. */
+.dz-toolgroup[data-has-flyout='true'] .dz-iconbtn::before {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 0;
+  height: 0;
+  border-bottom: 5px solid currentcolor;
+  border-left: 5px solid transparent;
+  content: '';
+  opacity: 0.55;
+}
+
+.dz-toolgroup .dz-menu {
+  top: 0;
+  left: calc(100% + var(--dz-sp-3));
+  min-width: 190px;
+}
+
+/* ---- Canvas ------------------------------------------------------------------------------ */
+.dz-canvas-wrap {
+  position: relative;
+  grid-area: canvas;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--dz-bg-app);
+}
+
+.dz-canvas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/*
+ * The engine turns the host's own outline off (its pointer handling owns the element), so the
+ * focus ring is drawn inside the canvas, where the window edge cannot clip it.
+ */
+.dz-canvas:focus-visible::after {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  box-shadow: inset 0 0 0 var(--dz-focus-width) var(--dz-focus);
+  content: '';
+  pointer-events: none;
+}
+
+.dz-contextbar {
+  position: absolute;
+  top: var(--dz-sp-3);
+  left: 50%;
+  z-index: var(--dz-z-chrome);
+  max-width: calc(100% - var(--dz-sp-6));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.dz-contextbar__pill {
+  display: flex;
+  gap: var(--dz-sp-4);
+  align-items: center;
+  min-height: var(--dz-control);
+  padding: 0 var(--dz-sp-5);
+  color: var(--dz-text-muted);
+  font-size: var(--dz-fs-sm);
+  white-space: nowrap;
+  background: var(--dz-bg-raised);
+  border: 1px solid var(--dz-border);
+  border-radius: var(--dz-radius-full);
+  box-shadow: var(--dz-elev-1);
+  pointer-events: auto;
+}
+
+.dz-contextbar__tool {
+  color: var(--dz-text);
+  font-weight: var(--dz-fw-medium);
+}
+
+/* ---- RightDock --------------------------------------------------------------------------- */
+.dz-dock {
+  position: relative;
+  z-index: var(--dz-z-chrome);
+  display: flex;
+  flex-direction: column;
+  grid-area: dock;
+  width: var(--dz-dock-w);
+  min-width: 0;
+  max-width: 45vw;
+  min-height: 0;
+  background: var(--dz-bg-chrome);
+  border-left: 1px solid var(--dz-border);
+}
+
+.dz-dock__tabs {
+  display: flex;
+  gap: var(--dz-sp-1);
+  padding: var(--dz-sp-3);
+  border-bottom: 1px solid var(--dz-border);
+}
+
+.dz-dock__panel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.dz-dock__title {
+  padding: var(--dz-sp-4) var(--dz-sp-5) 0;
+  font-size: var(--dz-fs-md);
+  font-weight: var(--dz-fw-strong);
+}
+
+.dz-dock__resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  z-index: 1;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+:root[data-touch='true'] .dz-dock__resize {
+  left: -10px;
+  width: 20px;
+}
+
+.dz-dock__resize::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  background: transparent;
+  content: '';
+  transition: background var(--dz-dur) var(--dz-ease);
+}
+
+.dz-dock__resize:hover::after,
+.dz-dock__resize:focus-visible::after,
+.dz-dock__resize[data-dragging='true']::after {
+  background: var(--dz-accent);
+}
+
+.dz-dock__resize:focus-visible {
+  outline: none;
+}
+
+/* ---- PageStrip --------------------------------------------------------------------------- */
+.dz-pagestrip {
+  display: flex;
+  grid-area: strip;
+  gap: var(--dz-sp-3);
+  align-items: center;
+  height: var(--dz-pagestrip-h);
+  padding: 0 var(--dz-sp-3);
+  background: var(--dz-bg-chrome);
+  border-top: 1px solid var(--dz-border);
+}
+
+.dz-pagestrip__list {
+  display: flex;
+  flex: 1;
+  gap: var(--dz-sp-2);
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.dz-pagetab {
+  flex: none;
+  min-width: var(--dz-control);
+  max-width: 200px;
+  height: var(--dz-control);
+  padding: 0 var(--dz-sp-4);
+  overflow: hidden;
+  color: var(--dz-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--dz-radius-md);
+}
+
+.dz-pagetab:hover {
+  color: var(--dz-text);
+  background: var(--dz-bg-hover);
+}
+
+.dz-pagetab[aria-current='page'] {
+  color: var(--dz-text);
+  font-weight: var(--dz-fw-medium);
+  background: var(--dz-bg-raised);
+  border-color: var(--dz-border-strong);
+}
+
+/* ---- StatusBar --------------------------------------------------------------------------- */
+.dz-statusbar {
+  display: flex;
+  grid-area: status;
+  gap: var(--dz-sp-4);
+  align-items: center;
+  height: var(--dz-statusbar-h);
+  padding: 0 var(--dz-sp-3) 0 var(--dz-sp-5);
+  color: var(--dz-text-muted);
+  font-size: var(--dz-fs-sm);
+  background: var(--dz-bg-chrome);
+  border-top: 1px solid var(--dz-border);
+}
+
+.dz-statusbar__spacer {
+  flex: 1;
+}
+
+.dz-save {
+  display: inline-flex;
+  gap: var(--dz-sp-3);
+  align-items: center;
+}
+
+.dz-save__dot {
+  width: 8px;
+  height: 8px;
+  background: var(--dz-text-subtle);
+  border-radius: var(--dz-radius-full);
+}
+
+.dz-save[data-state='saved'] .dz-save__dot {
+  background: var(--dz-success);
+}
+
+.dz-save[data-state='saving'] .dz-save__dot,
+.dz-save[data-state='dirty'] .dz-save__dot {
+  background: var(--dz-warning);
+}
+
+.dz-save[data-state='error'] .dz-save__dot {
+  background: var(--dz-danger);
+}
+
+.dz-coords {
+  display: inline-flex;
+  gap: var(--dz-sp-4);
+  min-width: 22ch;
+  color: var(--dz-text-muted);
+  font-family: var(--dz-font-mono);
+  font-size: var(--dz-fs-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+}
+
+.dz-zoom {
+  display: flex;
+  gap: var(--dz-sp-1);
+  align-items: center;
+}
+
+.dz-zoom__value {
+  min-width: 56px;
+  height: var(--dz-control);
+  padding: 0 var(--dz-sp-3);
+  color: var(--dz-text);
+  font-family: var(--dz-font-mono);
+  font-size: var(--dz-fs-sm);
+  font-variant-numeric: tabular-nums;
+  background: transparent;
+  border: 0;
+  border-radius: var(--dz-radius-md);
+}
+
+.dz-zoom__value:hover {
+  background: var(--dz-bg-hover);
+}

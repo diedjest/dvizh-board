@@ -1,0 +1,146 @@
+/* Command palette and toasts. */
+
+/* ---- CommandPalette ---------------------------------------------------------------------- */
+.dz-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--dz-z-palette);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 12vh;
+  background: var(--dz-scrim);
+}
+
+.dz-palette {
+  display: flex;
+  flex-direction: column;
+  width: min(var(--dz-palette-w), calc(100vw - var(--dz-sp-6)));
+  max-height: min(60vh, 520px);
+  overflow: hidden;
+  background: var(--dz-bg-raised);
+  border: 1px solid var(--dz-border);
+  border-radius: var(--dz-radius-xl);
+  box-shadow: var(--dz-elev-3);
+}
+
+.dz-palette__search {
+  display: flex;
+  gap: var(--dz-sp-3);
+  align-items: center;
+  padding: 0 var(--dz-sp-5);
+  color: var(--dz-text-muted);
+  border-bottom: 1px solid var(--dz-border);
+}
+
+.dz-palette__input {
+  flex: 1;
+  min-width: 0;
+  height: calc(var(--dz-control) + var(--dz-sp-4));
+  color: var(--dz-text);
+  font-size: var(--dz-fs-lg);
+  background: transparent;
+  border: 0;
+}
+
+.dz-palette__input:focus-visible {
+  outline: none;
+}
+
+.dz-palette__input::placeholder {
+  color: var(--dz-text-subtle);
+}
+
+.dz-palette__list {
+  flex: 1;
+  min-height: 0;
+  padding: var(--dz-sp-2);
+  overflow-y: auto;
+}
+
+.dz-palette__option {
+  display: flex;
+  gap: var(--dz-sp-4);
+  align-items: center;
+  min-height: var(--dz-control);
+  padding: 0 var(--dz-sp-4);
+  border-radius: var(--dz-radius-md);
+  cursor: pointer;
+}
+
+.dz-palette__option[aria-selected='true'] {
+  color: var(--dz-accent-on-soft);
+  background: var(--dz-accent-soft);
+}
+
+.dz-palette__option[aria-selected='true'] .dz-kbd kbd {
+  color: var(--dz-accent-on-soft);
+}
+
+.dz-palette__option-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dz-palette__empty {
+  padding: var(--dz-sp-6) var(--dz-sp-5);
+  color: var(--dz-text-muted);
+  text-align: center;
+}
+
+.dz-palette__foot {
+  display: flex;
+  gap: var(--dz-sp-5);
+  padding: var(--dz-sp-3) var(--dz-sp-5);
+  color: var(--dz-text-subtle);
+  font-size: var(--dz-fs-xs);
+  border-top: 1px solid var(--dz-border);
+}
+
+/* ---- ToastHost --------------------------------------------------------------------------- */
+.dz-toasts {
+  position: fixed;
+  bottom: calc(var(--dz-statusbar-h) + var(--dz-sp-5));
+  left: 50%;
+  z-index: var(--dz-z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: var(--dz-sp-3);
+  align-items: center;
+  max-width: calc(100vw - var(--dz-sp-6));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.dz-toast {
+  display: flex;
+  gap: var(--dz-sp-3);
+  align-items: center;
+  min-width: 260px;
+  max-width: 520px;
+  padding: var(--dz-sp-2) var(--dz-sp-2) var(--dz-sp-2) var(--dz-sp-5);
+  background: var(--dz-bg-raised);
+  border: 1px solid var(--dz-border);
+  border-left: 4px solid var(--dz-accent);
+  border-radius: var(--dz-radius-lg);
+  box-shadow: var(--dz-elev-2);
+  pointer-events: auto;
+}
+
+.dz-toast[data-kind='error'] {
+  border-left-color: var(--dz-danger);
+}
+
+.dz-toast[data-kind='success'] {
+  border-left-color: var(--dz-success);
+}
+
+.dz-toast__message {
+  flex: 1;
+  min-width: 0;
+  padding: var(--dz-sp-2) 0;
+  overflow-wrap: anywhere;
+}
