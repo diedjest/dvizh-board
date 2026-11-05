@@ -6,7 +6,7 @@
  * The store therefore remembers the whole object it loaded and writes it back with only its own
  * keys replaced (`theme`, `touch`, `ui`). Saves are debounced and never overlap.
  */
-import type { PenSettings } from '@dvizh/engine';
+import { decodeFeatures, type EngineFeatures, type PenSettings } from '@dvizh/engine';
 import type { SettingsPort } from '@dvizh/platform';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { decodeLayout, layoutOf, type UiLayout } from './ui-store';
@@ -103,6 +103,15 @@ export class PrefsStore {
    */
   get savedPen(): unknown {
     return this.#raw['pen'];
+  }
+
+  /**
+   * The feature flags saved under the `features` key, read each time so a flag set by editing the
+   * file is seen at the next board open. Every flag is off unless the file says `true`. Nothing in
+   * the app writes this key; the owner sets it by hand after Spike S1 (docs/spike-s1.md).
+   */
+  get features(): EngineFeatures {
+    return decodeFeatures(this.#raw['features']);
   }
 
   /** Records the pen settings to save (the engine's pen settings changed). */

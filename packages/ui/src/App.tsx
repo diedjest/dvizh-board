@@ -129,6 +129,7 @@ export function App({ platform, lifecycle, dev = false }: AppProps): ReactElemen
       {
         initialPageTitle: t('board.defaultPageTitle', { n: 1 }),
         dev,
+        features: ready.stores.prefs.features,
         ...(lifecycle === undefined ? {} : { lifecycle }),
         onError: (error) => {
           console.error(error);

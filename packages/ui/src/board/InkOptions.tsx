@@ -8,7 +8,7 @@ import {
   penWidth,
   type PenWidthPreset,
 } from '@dvizh/engine';
-import { DASH_STYLES } from '@dvizh/schema';
+import { DASH_STYLES, getTheme } from '@dvizh/schema';
 import { usePen } from '../context';
 import { t, type MessageKey } from '../i18n';
 import { useDispatch } from '../use-dispatch';
@@ -37,6 +37,13 @@ const MOUSE_LABELS = {
   velocity: 'ink.mouse.velocity',
   constant: 'ink.mouse.constant',
 } as const satisfies Record<(typeof MOUSE_THINNING_MODES)[number], MessageKey>;
+
+/** The highlighter's colors: theme tokens, so each follows the page's theme. */
+const HIGHLIGHT_COLORS = [
+  { token: 'highlight.yellow', label: 'ink.highlighter.yellow' },
+  { token: 'highlight.green', label: 'ink.highlighter.green' },
+  { token: 'highlight.pink', label: 'ink.highlighter.pink' },
+] as const satisfies readonly { token: string; label: MessageKey }[];
 
 /** The dash pattern of the sample line, scaled down so it fits the 24 px button. */
 const DASH_SAMPLE: Readonly<Record<(typeof DASH_STYLES)[number], string | undefined>> = {
@@ -161,6 +168,50 @@ export function InkOptions(): ReactElement {
           ))}
         </select>
       </label>
+    </div>
+  );
+}
+
+/**
+ * The highlighter's options in the context bar: its color. Its width is one constant (a
+ * highlighter has no presets) and smoothing is the pen's own setting, so those are not repeated.
+ */
+export function HighlighterOptions(): ReactElement {
+  const dispatch = useDispatch();
+  const color = usePen((pen) => pen.highlighterColor);
+  // The swatches show the light theme's colors; the stroke itself uses the page's theme.
+  const swatches = getTheme('light').colors;
+  return (
+    <div
+      className="dz-ink"
+      role="group"
+      aria-label={t('ink.highlighter.options')}
+      data-testid="highlighter-options"
+    >
+      <div className="dz-ink__group" role="group" aria-label={t('ink.highlighter.color')}>
+        {HIGHLIGHT_COLORS.map(({ token, label }) => (
+          <Choice
+            key={token}
+            label={t(label)}
+            pressed={'token' in color && color.token === token}
+            testId={`highlighter-color-${token.slice(token.indexOf('.') + 1)}`}
+            onChoose={() => dispatch('pen.set', { highlighterColor: { token } })}
+          >
+            <svg className="dz-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <rect
+                x="3"
+                y="7"
+                width="18"
+                height="10"
+                rx="2"
+                fill={swatches[token]}
+                stroke="currentColor"
+                strokeWidth="1"
+              />
+            </svg>
+          </Choice>
+        ))}
+      </div>
     </div>
   );
 }

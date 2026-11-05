@@ -28,6 +28,8 @@ export interface PenSettings {
   readonly smoothing: SmoothingLevel;
   /** What a mouse or finger does about width: thin out with speed, or keep one width. */
   readonly mouseThinning: MouseThinning;
+  /** The highlighter's color: one of the `highlight.*` tokens (or any color), so it follows the theme. */
+  readonly highlighterColor: ColorRef;
 }
 
 export const DEFAULT_PEN_SETTINGS: PenSettings = Object.freeze({
@@ -36,6 +38,7 @@ export const DEFAULT_PEN_SETTINGS: PenSettings = Object.freeze({
   color: Object.freeze({ token: 'ink.default' }) as ColorRef,
   smoothing: DEFAULT_SMOOTHING,
   mouseThinning: DEFAULT_MOUSE_THINNING,
+  highlighterColor: Object.freeze({ token: 'highlight.yellow' }) as ColorRef,
 });
 
 export type PenSettingsListener = (state: PenSettings, previous: PenSettings) => void;
@@ -59,6 +62,8 @@ export function decodePenSettings(value: unknown): Partial<PenSettings> {
   if (isMouseThinning(raw['mouseThinning'])) out.mouseThinning = raw['mouseThinning'];
   const color = ColorRefSchema.safeParse(raw['color']);
   if (color.success) out.color = color.data;
+  const highlighterColor = ColorRefSchema.safeParse(raw['highlighterColor']);
+  if (highlighterColor.success) out.highlighterColor = highlighterColor.data;
   return out;
 }
 

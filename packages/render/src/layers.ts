@@ -6,7 +6,7 @@
  * every layer paints onto its own surface, and L2 (hot content), which shares L1's canvas, is
  * restored over a snapshot of the finished L1 instead of repainting L1.
  */
-import type { DrawContext } from '@dvizh/draw';
+import type { BlendMode, DrawContext } from '@dvizh/draw';
 import type { Camera } from './camera';
 import { Canvas2DBackend } from './canvas2d-backend';
 import { DirtyTracker, type LayerId } from './dirty';
@@ -36,6 +36,22 @@ export type HostSync = (paint: HostPaint) => void;
 export type CanvasDrawerLayer = 'L0' | 'L2' | 'L3' | 'L5';
 export type HostLayer = 'L4' | 'L6';
 
+/**
+ * How the wet-ink canvas (L3) combines with the content under it. A highlighter's wet stroke is
+ * drawn opaque on L3 and the canvas as a whole is multiplied with L1 and faded to `opacity`, so
+ * the stroke stays one even tone however many times it crosses itself.
+ */
+export interface InkCompositing {
+  readonly blend: BlendMode;
+  /** 0 to 1, applied to the whole layer. */
+  readonly opacity: number;
+}
+
+export const NORMAL_INK_COMPOSITING: InkCompositing = Object.freeze({
+  blend: 'normal',
+  opacity: 1,
+});
+
 export interface LayerManagerOptions {
   /** The document that creates the elements. Defaults to the container's owner document. */
   readonly document?: Document;
@@ -63,6 +79,12 @@ function rethrowAsync(error: unknown): void {
 
 export class LayerManager {
   readonly root: HTMLElement;
+  /**
+   * L1 and L3 live in one isolated group above L0, so a blend mode on either is taken against the
+   * ink and shapes only and never against the paper (a multiplied highlighter stays visible on a
+   * dark page and looks the same wet as committed).
+   */
+  readonly #inkGroup: HTMLElement;
   readonly #doc: Document;
   readonly #tracker = new DirtyTracker();
   readonly #onError: (error: unknown, layer: LayerId) => void;
@@ -81,6 +103,7 @@ export class LayerManager {
   #staticLayer: StaticLayer | null = null;
   #snapshot: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
   #viewport: Viewport = computeViewport(0, 0, 1);
+  #inkCompositing: InkCompositing = NORMAL_INK_COMPOSITING;
   #disposed = false;
 
   constructor(container: HTMLElement, options: LayerManagerOptions = {}) {
@@ -92,11 +115,21 @@ export class LayerManager {
     this.root.style.cssText = `${ABSOLUTE_FILL}overflow:hidden;isolation:isolate;`;
     this.root.dataset['layers'] = 'root';
 
-    this.#background = this.#createCanvas('L0', 0, {});
-    this.#content = this.#createCanvas('L1', 1, {});
-    this.#ink = this.#createCanvas('L3', 3, { desynchronized: options.desynchronizedInk === true });
+    this.#inkGroup = this.#doc.createElement('div');
+    this.#inkGroup.style.cssText = `${ABSOLUTE_FILL}z-index:1;isolation:isolate;`;
+    this.#inkGroup.dataset['layers'] = 'ink';
+
+    this.#background = this.#createCanvas('L0', 0, {}, this.root);
+    this.root.appendChild(this.#inkGroup);
+    this.#content = this.#createCanvas('L1', 1, {}, this.#inkGroup);
+    this.#ink = this.#createCanvas(
+      'L3',
+      3,
+      { desynchronized: options.desynchronizedInk === true },
+      this.#inkGroup,
+    );
     this.#active3d = this.#createHost('L4', 4);
-    this.#overlay = this.#createCanvas('L5', 5, {});
+    this.#overlay = this.#createCanvas('L5', 5, {}, this.root);
     this.#domOverlay = this.#createHost('L6', 6);
     this.#domOverlay.style.pointerEvents = 'none';
 
@@ -121,6 +154,33 @@ export class LayerManager {
       case 'L5':
         return this.#overlay.canvas;
     }
+  }
+
+  /**
+   * Sets how the wet-ink canvas combines with L1 (see `InkCompositing`). Cheap, takes effect at
+   * once, and does not mark anything dirty: it changes how the canvas is shown, not what is on it.
+   */
+  setInkCompositing(compositing: InkCompositing): void {
+    const current = this.#inkCompositing;
+    if (current.blend === compositing.blend && current.opacity === compositing.opacity) return;
+    this.#inkCompositing = compositing;
+    const style = this.#ink.canvas.style;
+    style.mixBlendMode = compositing.blend === 'multiply' ? 'multiply' : 'normal';
+    style.opacity = String(compositing.opacity);
+  }
+
+  get inkCompositing(): InkCompositing {
+    return this.#inkCompositing;
+  }
+
+  /**
+   * What the browser says about the wet-ink context (`getContextAttributes`), so a spike can see
+   * whether the `desynchronized` hint was granted. `null` when the browser cannot say.
+   */
+  inkContextAttributes(): CanvasRenderingContext2DSettings | null {
+    const get = (this.#ink.ctx as { getContextAttributes?: () => CanvasRenderingContext2DSettings })
+      .getContextAttributes;
+    return typeof get === 'function' ? (get.call(this.#ink.ctx) ?? null) : null;
   }
 
   /** The host element of L4 (the active 3D scene) or L6 (HTML overlay). */
@@ -278,6 +338,7 @@ export class LayerManager {
     layer: LayerId,
     zIndex: number,
     contextOptions: CanvasRenderingContext2DSettings,
+    parent: HTMLElement,
   ): CanvasSurface {
     const canvas = this.#doc.createElement('canvas');
     canvas.style.cssText = `${ABSOLUTE_FILL}z-index:${zIndex};`;
@@ -297,7 +358,7 @@ export class LayerManager {
           : { createPath2D: this.#options.createPath2D },
       ),
     };
-    this.root.appendChild(canvas);
+    parent.appendChild(canvas);
     return surface;
   }
 

@@ -7,8 +7,8 @@ if (container === null) {
   throw new Error('Missing #root element');
 }
 
-// Development only: `/?harness=render`, `/?harness=background` or `/?harness=engine` mounts the
-// render core (or the board engine) on its own, without the React app, so the Playwright tests can
+// Development only: `/?harness=render`, `/?harness=background`, `/?harness=engine` or `/?harness=s1`
+// (the Spike S1 low-latency page) mounts the render core (or the board engine) on its own, without the React app, so the Playwright tests can
 // count frames, take screenshots, read canvases and drive input.
 // The `DEV` guard makes the bundler drop this branch, and the harness modules with it, from
 // production builds.
@@ -27,6 +27,8 @@ if (harness === 'render') {
   void import('./harness/engine-harness').then(({ mountEngineHarness }) =>
     mountEngineHarness(container),
   );
+} else if (harness === 's1') {
+  void import('./harness/s1-harness').then(({ mountS1Harness }) => mountS1Harness(container));
 } else {
   mountApp(container, { platform: createWebPlatform() });
 }

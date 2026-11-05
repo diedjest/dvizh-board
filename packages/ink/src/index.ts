@@ -28,6 +28,7 @@ export type { PressureInput, PressureMode } from './pressure';
 export {
   DEFAULT_MOUSE_THINNING,
   DEFAULT_SMOOTHING,
+  HIGHLIGHTER_WIDTH,
   MAX_STROKE_POINTS,
   MOUSE_THINNING_MODES,
   PEN_WIDTH_PRESETS,

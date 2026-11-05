@@ -44,14 +44,22 @@ describe('LayerManager structure', () => {
     const container = env.container as unknown as FakeElement;
     expect(container.children).toEqual([layers.root]);
     const root = layers.root as unknown as FakeElement;
-    const order = root.children.map((c) => (c as FakeCanvas | FakeElement).dataset['layer']);
-    expect(order).toEqual(['L0', 'L1', 'L3', 'L4', 'L5', 'L6']);
+    // L1 and L3 sit in one isolated group (z-index 1) above L0, so a blend on either is taken
+    // against the ink only and never against the paper.
+    const group = root.children[1] as FakeElement;
+    expect(group.dataset['layers']).toBe('ink');
+    expect(group.style.cssText).toContain('isolation:isolate');
+    const layerOf = (c: unknown): string =>
+      (c as FakeCanvas | FakeElement).dataset['layer'] ?? 'ink-group';
+    expect(root.children.map(layerOf)).toEqual(['L0', 'ink-group', 'L4', 'L5', 'L6']);
+    expect(group.children.map(layerOf)).toEqual(['L1', 'L3']);
     expect(layers.canvas('L1')).toBe(layers.canvas('L2'));
-    const z = root.children.map((c) =>
-      Number(/z-index:(\d+)/.exec((c as { style: { cssText: string } }).style.cssText)?.[1]),
-    );
-    expect(z).toEqual([0, 1, 3, 4, 5, 6]);
+    const zOf = (c: unknown): number =>
+      Number(/z-index:(\d+)/.exec((c as { style: { cssText: string } }).style.cssText)?.[1]);
+    const z = root.children.map(zOf);
+    expect(z).toEqual([0, 1, 4, 5, 6]);
     expect(z).toEqual([...z].sort((a, b) => a - b));
+    expect(group.children.map(zOf)).toEqual([1, 3]);
   });
 
   it('makes canvases inert for pointer events and hidden from assistive technology', () => {

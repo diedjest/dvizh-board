@@ -185,3 +185,40 @@ describe('PrefsStore: saving', () => {
     expect(settings.saved).toEqual([]);
   });
 });
+
+describe('PrefsStore: feature flags', () => {
+  it('has every flag off with no file, before load, and with no settings port', async () => {
+    expect(new PrefsStore(null).features).toEqual({ lowLatencyCanvas: false });
+    const prefs = new PrefsStore(new MemorySettings());
+    expect(prefs.features).toEqual({ lowLatencyCanvas: false });
+    await prefs.load();
+    expect(prefs.features).toEqual({ lowLatencyCanvas: false });
+  });
+
+  it('turns lowLatencyCanvas on only for a saved boolean true', async () => {
+    const on = new PrefsStore(new MemorySettings({ features: { lowLatencyCanvas: true } }));
+    await on.load();
+    expect(on.features.lowLatencyCanvas).toBe(true);
+    for (const bad of ['true', 1, null, {}]) {
+      const prefs = new PrefsStore(new MemorySettings({ features: { lowLatencyCanvas: bad } }));
+      await prefs.load();
+      expect(prefs.features.lowLatencyCanvas).toBe(false);
+    }
+  });
+
+  it('keeps the saved flags when other preferences are written, and never writes them itself', async () => {
+    const settings = new MemorySettings({ features: { lowLatencyCanvas: true } });
+    const prefs = new PrefsStore(settings, { saveDelayMs: 10 });
+    await prefs.load();
+    prefs.setTheme('dark');
+    await prefs.flush();
+    expect(settings.saved.at(-1)).toMatchObject({ features: { lowLatencyCanvas: true } });
+
+    const fresh = new MemorySettings();
+    const other = new PrefsStore(fresh, { saveDelayMs: 10 });
+    await other.load();
+    other.setTheme('dark');
+    await other.flush();
+    expect(Object.keys(fresh.saved.at(-1) ?? {})).not.toContain('features');
+  });
+});

@@ -18,6 +18,7 @@ import { CameraController } from './camera/controller';
 import { registerBuiltinCommands } from './commands/builtin';
 import { CommandRegistry } from './commands/registry';
 import type { CommandEngine, CommandId, EngineSnapshot } from './commands/types';
+import { DEFAULT_FEATURES, type EngineFeatures } from './features';
 import { InkSettingsStore } from './ink/settings';
 import { GestureRecognizer } from './input/gestures';
 import { attachInput, hostOrigin, type InputHost } from './input/dom';
@@ -40,7 +41,8 @@ import { decodeSession, type PersistedSession } from './session/state';
 import { SessionStore } from './session/store';
 import { HandTool } from './tools/hand';
 import { ToolManager } from './tools/manager';
-import { PenTool } from './tools/pen';
+import { LaserTool } from './tools/laser';
+import { HighlighterTool, PenTool } from './tools/pen';
 import { SelectTool } from './tools/select';
 import type { ToolContext } from './tools/tool';
 
@@ -67,6 +69,11 @@ export type EngineErrorSite = 'input' | 'tool' | 'command' | 'render' | 'session
 export interface EngineOptions extends OpenBoardOptions {
   /** Dev build: `mount` sets `window.__dvizh`. The composition root passes `import.meta.env.DEV`. */
   readonly dev?: boolean;
+  /**
+   * Feature flags (see `features.ts`). Every flag is off unless the caller turns it on; the app
+   * reads them from the preferences key `features`.
+   */
+  readonly features?: Partial<EngineFeatures>;
   /** Real services in place of the null ones. */
   readonly services?: Partial<EngineServices>;
   /** Tuning of the debounced session save. */
@@ -98,6 +105,8 @@ export class BoardEngine implements CommandEngine {
   readonly renderer: BoardRenderer;
   /** The pen's settings: width, dash, smoothing, mouse thinning. Not document state. */
   readonly ink: InkSettingsStore;
+  /** The flags this engine was opened with. */
+  readonly features: EngineFeatures;
   readonly snap: SnapEngine;
   readonly cas: CasProvider;
   readonly scene: SceneQuery;
@@ -154,6 +163,7 @@ export class BoardEngine implements CommandEngine {
     this.camera = new CameraController(this.session);
     this.camera.bindPage(this.#pageId);
     this.ink = new InkSettingsStore();
+    this.features = Object.freeze({ ...DEFAULT_FEATURES, ...options.features });
 
     this.commands = new CommandRegistry({
       engine: this,
@@ -171,6 +181,7 @@ export class BoardEngine implements CommandEngine {
         smoothing: () => this.ink.getState().smoothing,
       }),
       onError: (error) => this.#onError(error, 'render'),
+      lowLatencyCanvas: this.features.lowLatencyCanvas,
     });
 
     const context: ToolContext = {
@@ -189,6 +200,7 @@ export class BoardEngine implements CommandEngine {
         page: () => this.#pageId,
         readOnly: () => this.board.view.readOnly,
         theme: () => this.renderer.theme,
+        now: () => globalThis.performance.now(),
       },
     };
     this.tools = new ToolManager({
@@ -199,6 +211,8 @@ export class BoardEngine implements CommandEngine {
     this.tools.register('select', (ctx) => new SelectTool(ctx));
     this.tools.register('hand', (ctx) => new HandTool(ctx));
     this.tools.register('pen', (ctx) => new PenTool(ctx));
+    this.tools.register('highlighter', (ctx) => new HighlighterTool(ctx));
+    this.tools.register('laser', (ctx) => new LaserTool(ctx));
     const wanted = this.session.getState().activeTool;
     this.tools.activate(this.tools.has(wanted) ? wanted : 'select');
 

@@ -20,8 +20,8 @@ interface GroupSpec {
 }
 
 /**
- * The rail's groups. A tool that no registered tool answers to (the highlighter before M06b) shows
- * disabled, so the rail has the shape it will keep.
+ * The rail's groups. A tool that no registered tool answers to (the eraser, the shapes before their
+ * milestones) shows disabled, so the rail has the shape it will keep.
  */
 export const TOOL_GROUPS: readonly GroupSpec[] = [
   {
@@ -38,6 +38,7 @@ export const TOOL_GROUPS: readonly GroupSpec[] = [
     tools: [
       { id: 'pen', icon: 'pen', labelKey: 'command.tool.pen' },
       { id: 'highlighter', icon: 'highlighter', labelKey: 'command.tool.highlighter' },
+      { id: 'laser', icon: 'laser', labelKey: 'command.tool.laser' },
       { id: 'eraser', icon: 'eraser', labelKey: 'command.tool.eraser' },
     ],
   },

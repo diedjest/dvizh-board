@@ -18,6 +18,7 @@ const TOOL_COMMANDS: readonly (readonly [tool: string, labelKey: string])[] = [
   ['hand', 'command.tool.hand'],
   ['pen', 'command.tool.pen'],
   ['highlighter', 'command.tool.highlighter'],
+  ['laser', 'command.tool.laser'],
   ['eraser', 'command.tool.eraser'],
   ['line', 'command.tool.line'],
   ['rect', 'command.tool.rect'],
