@@ -3,6 +3,7 @@ import type { BoardId, BoardSummary } from '@dvizh/platform';
 import { MAX_TITLE_LENGTH, type BoardLibrary } from '@dvizh/engine';
 import { errorMessage } from './errors';
 import { t } from './i18n';
+import { BrandMark, Icon } from './icons';
 
 export interface LibraryScreenProps {
   readonly library: BoardLibrary;
@@ -92,108 +93,133 @@ export function LibraryScreen({
     });
 
   return (
-    <main className="dz-screen" data-testid="library">
-      <header className="dz-header">
-        <h1>{t('app.title')}</h1>
-        <button type="button" className="dz-button dz-primary" disabled={busy} onClick={create}>
-          {t('library.new')}
-        </button>
-      </header>
-      <h2 className="dz-subheading">{t('library.heading')}</h2>
-      {error !== null && (
-        <p role="alert" className="dz-alert">
-          {error}
-        </p>
-      )}
-      {boards === null && <p>{t('library.loading')}</p>}
-      {boards !== null && boards.length === 0 && <p>{t('library.empty')}</p>}
-      {boards !== null && boards.length > 0 && (
-        <ul className="dz-list" aria-label={t('library.heading')}>
-          {boards.map((board) => (
-            <li key={board.id} className="dz-row" data-testid="board-row">
-              {renaming === board.id ? (
-                <form className="dz-inline" onSubmit={(event) => submitRename(event, board.id)}>
-                  <label className="dz-field">
-                    <span>{t('library.renameLabel')}</span>
-                    <input
-                      autoFocus
-                      value={draft}
-                      maxLength={MAX_TITLE_LENGTH}
-                      onChange={(event) => setDraft(event.target.value)}
-                    />
-                  </label>
-                  <button type="submit" className="dz-button dz-primary" disabled={busy}>
-                    {t('library.save')}
-                  </button>
-                  <button type="button" className="dz-button" onClick={() => setRenaming(null)}>
-                    {t('library.cancel')}
-                  </button>
-                </form>
-              ) : (
-                <>
-                  <div className="dz-grow">
-                    <strong className="dz-title">{board.title}</strong>
-                    <span className="dz-muted">
-                      {t('library.updated', { when: dateFormat.format(board.updatedAt) })}
+    <main className="dz-lib" data-testid="library">
+      <div className="dz-lib__inner">
+        <header className="dz-lib__header">
+          <div className="dz-brand">
+            <BrandMark />
+            <div>
+              <h1>{t('app.title')}</h1>
+              <p className="dz-brand__tagline">{t('app.tagline')}</p>
+            </div>
+          </div>
+          <button type="button" className="dz-btn dz-btn--primary" disabled={busy} onClick={create}>
+            <Icon name="plus" />
+            {t('library.new')}
+          </button>
+        </header>
+
+        <div className="dz-lib__section">
+          <h2>{t('library.heading')}</h2>
+        </div>
+        {error !== null && (
+          <p role="alert" className="dz-alert">
+            {error}
+          </p>
+        )}
+        {boards === null && <p className="dz-muted">{t('library.loading')}</p>}
+        {boards !== null && boards.length === 0 && (
+          <p className="dz-lib__empty">{t('library.empty')}</p>
+        )}
+        {boards !== null && boards.length > 0 && (
+          <ul className="dz-lib__list" aria-label={t('library.heading')}>
+            {boards.map((board) => (
+              <li key={board.id} className="dz-lib__row" data-testid="board-row">
+                {renaming === board.id ? (
+                  <form
+                    className="dz-lib__rename"
+                    onSubmit={(event) => submitRename(event, board.id)}
+                  >
+                    <label className="dz-field">
+                      <span>{t('library.renameLabel')}</span>
+                      <input
+                        className="dz-input"
+                        autoFocus
+                        value={draft}
+                        maxLength={MAX_TITLE_LENGTH}
+                        onChange={(event) => setDraft(event.target.value)}
+                      />
+                    </label>
+                    <button type="submit" className="dz-btn dz-btn--primary" disabled={busy}>
+                      {t('library.save')}
+                    </button>
+                    <button type="button" className="dz-btn" onClick={() => setRenaming(null)}>
+                      {t('library.cancel')}
+                    </button>
+                  </form>
+                ) : (
+                  <>
+                    <span className="dz-lib__tile" aria-hidden="true">
+                      <Icon name="page" />
                     </span>
-                  </div>
-                  {confirming === board.id ? (
-                    <div className="dz-inline" role="group" aria-label={t('library.delete')}>
-                      <span>{t('library.confirmDelete', { title: board.title })}</span>
-                      <button
-                        type="button"
-                        className="dz-button dz-danger"
-                        disabled={busy}
-                        onClick={() => void remove(board.id)}
-                      >
-                        {t('library.confirmDeleteYes')}
-                      </button>
-                      <button
-                        type="button"
-                        className="dz-button"
-                        onClick={() => setConfirming(null)}
-                      >
-                        {t('library.cancel')}
-                      </button>
+                    <div className="dz-lib__main">
+                      <strong className="dz-lib__title">{board.title}</strong>
+                      <span className="dz-lib__meta">
+                        {t('library.updated', { when: dateFormat.format(board.updatedAt) })}
+                      </span>
                     </div>
-                  ) : (
-                    <div className="dz-inline">
-                      <button
-                        type="button"
-                        className="dz-button dz-primary"
-                        aria-label={`${t('library.open')}: ${board.title}`}
-                        onClick={() => onOpen(board.id)}
+                    {confirming === board.id ? (
+                      <div
+                        className="dz-lib__confirm"
+                        role="group"
+                        aria-label={t('library.delete')}
                       >
-                        {t('library.open')}
-                      </button>
-                      <button
-                        type="button"
-                        className="dz-button"
-                        aria-label={`${t('library.rename')}: ${board.title}`}
-                        onClick={() => {
-                          setRenaming(board.id);
-                          setDraft(board.title);
-                          setError(null);
-                        }}
-                      >
-                        {t('library.rename')}
-                      </button>
-                      <button
-                        type="button"
-                        className="dz-button"
-                        aria-label={`${t('library.delete')}: ${board.title}`}
-                        onClick={() => setConfirming(board.id)}
-                      >
-                        {t('library.delete')}
-                      </button>
-                    </div>
-                  )}
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+                        <span>{t('library.confirmDelete', { title: board.title })}</span>
+                        <button
+                          type="button"
+                          className="dz-btn dz-btn--danger"
+                          disabled={busy}
+                          onClick={() => void remove(board.id)}
+                        >
+                          {t('library.confirmDeleteYes')}
+                        </button>
+                        <button
+                          type="button"
+                          className="dz-btn"
+                          onClick={() => setConfirming(null)}
+                        >
+                          {t('library.cancel')}
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="dz-lib__actions">
+                        <button
+                          type="button"
+                          className="dz-btn dz-btn--primary"
+                          aria-label={`${t('library.open')}: ${board.title}`}
+                          onClick={() => onOpen(board.id)}
+                        >
+                          {t('library.open')}
+                        </button>
+                        <button
+                          type="button"
+                          className="dz-btn"
+                          aria-label={`${t('library.rename')}: ${board.title}`}
+                          onClick={() => {
+                            setRenaming(board.id);
+                            setDraft(board.title);
+                            setError(null);
+                          }}
+                        >
+                          {t('library.rename')}
+                        </button>
+                        <button
+                          type="button"
+                          className="dz-btn dz-btn--ghost"
+                          aria-label={`${t('library.delete')}: ${board.title}`}
+                          onClick={() => setConfirming(board.id)}
+                        >
+                          {t('library.delete')}
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </main>
   );
 }

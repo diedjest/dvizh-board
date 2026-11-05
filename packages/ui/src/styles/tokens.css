@@ -1,0 +1,154 @@
+/*
+ * Chrome design tokens. docs/design.md explains each one.
+ *
+ * This is the only file in `ui` that may contain a color literal; every other stylesheet uses
+ * `var(--dz-*)` (a unit test enforces it). Board content takes its colors from the schema's theme
+ * tokens, not from here. The two color blocks must define exactly the same names.
+ *
+ * `html[data-theme]` is always set by the app (`light` or `dark`, resolved from the preference and
+ * the system setting), so there is no media query in this file.
+ */
+
+/* ---- Scales shared by both themes -------------------------------------------------------- */
+:root {
+  /* Spacing: 4 px base. */
+  --dz-sp-1: 2px;
+  --dz-sp-2: 4px;
+  --dz-sp-3: 8px;
+  --dz-sp-4: 12px;
+  --dz-sp-5: 16px;
+  --dz-sp-6: 24px;
+  --dz-sp-7: 32px;
+  --dz-sp-8: 48px;
+
+  /* Type. */
+  --dz-font-ui:
+    'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Roboto,
+    sans-serif;
+  --dz-font-mono: 'Cascadia Mono', 'SF Mono', ui-monospace, Consolas, monospace;
+  --dz-fs-xs: 11px;
+  --dz-fs-sm: 12px;
+  --dz-fs-md: 13px;
+  --dz-fs-lg: 15px;
+  --dz-fs-xl: 20px;
+  --dz-fs-2xl: 28px;
+  --dz-lh-tight: 1.25;
+  --dz-lh-normal: 1.45;
+  --dz-fw-regular: 400;
+  --dz-fw-medium: 500;
+  --dz-fw-strong: 600;
+
+  /* Radius. */
+  --dz-radius-sm: 4px;
+  --dz-radius-md: 6px;
+  --dz-radius-lg: 10px;
+  --dz-radius-xl: 14px;
+  --dz-radius-full: 999px;
+
+  /* Sizes. A control is 32 px; touch mode makes it 44 px. */
+  --dz-control: 32px;
+  --dz-icon: 18px;
+  --dz-topbar-h: 44px;
+  --dz-statusbar-h: 32px;
+  --dz-pagestrip-h: 44px;
+  --dz-rail-w: 48px;
+  --dz-dock-min: 240px;
+  --dz-dock-max: 520px;
+  --dz-dock-w: 320px;
+  --dz-palette-w: 560px;
+  --dz-focus-width: 2px;
+
+  /* Motion. */
+  --dz-ease: cubic-bezier(0.2, 0, 0, 1);
+  --dz-dur-fast: 90ms;
+  --dz-dur: 160ms;
+
+  /* Layers. */
+  --dz-z-chrome: 10;
+  --dz-z-flyout: 30;
+  --dz-z-palette: 50;
+  --dz-z-toast: 60;
+}
+
+/* Touch mode (a preference, or a coarse pointer when the preference is "auto"). */
+:root[data-touch='true'] {
+  --dz-control: 44px;
+  --dz-icon: 22px;
+  --dz-topbar-h: 56px;
+  --dz-statusbar-h: 44px;
+  --dz-pagestrip-h: 56px;
+  --dz-rail-w: 60px;
+}
+
+/* ---- Light ------------------------------------------------------------------------------- */
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --dz-bg-app: #e8eaef;
+  --dz-bg-chrome: #f6f7f9;
+  --dz-bg-raised: #ffffff;
+  --dz-bg-hover: #e9ebf0;
+  --dz-bg-active: #dfe3ea;
+  --dz-border: #dcdfe6;
+  --dz-border-strong: #c3c8d2;
+
+  --dz-text: #181b22;
+  --dz-text-muted: #4f596c;
+  --dz-text-subtle: #5f687b;
+
+  --dz-accent: #3a56d4;
+  --dz-accent-hover: #2f47b5;
+  --dz-accent-soft: #e4e8fb;
+  --dz-accent-text: #ffffff;
+  --dz-accent-on-soft: #2a3fa8;
+
+  --dz-danger: #b3261e;
+  --dz-danger-soft: #fcebea;
+  --dz-danger-text: #ffffff;
+  --dz-success: #1e7a4a;
+  --dz-warning: #9a5b00;
+
+  --dz-focus: #3a56d4;
+  --dz-scrim: #0b0e1459;
+
+  --dz-elev-1: 0 1px 2px #0b0e1414, 0 2px 8px #0b0e1410;
+  --dz-elev-2: 0 2px 4px #0b0e1414, 0 8px 24px #0b0e1424;
+  --dz-elev-3: 0 4px 8px #0b0e1414, 0 16px 48px #0b0e1433;
+}
+
+/* ---- Dark -------------------------------------------------------------------------------- */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --dz-bg-app: #0c0e12;
+  --dz-bg-chrome: #14171c;
+  --dz-bg-raised: #1c2027;
+  --dz-bg-hover: #1f232b;
+  --dz-bg-active: #272c36;
+  --dz-border: #262b35;
+  --dz-border-strong: #363c49;
+
+  --dz-text: #e7eaf1;
+  --dz-text-muted: #9ba4b6;
+  --dz-text-subtle: #8590a3;
+
+  --dz-accent: #8fa3ff;
+  --dz-accent-hover: #a9b8ff;
+  --dz-accent-soft: #262e57;
+  --dz-accent-text: #0b1031;
+  --dz-accent-on-soft: #c3ceff;
+
+  --dz-danger: #ff8c82;
+  --dz-danger-soft: #3b1f1d;
+  --dz-danger-text: #2b0b08;
+  --dz-success: #5fcf97;
+  --dz-warning: #f0b24d;
+
+  --dz-focus: #8fa3ff;
+  --dz-scrim: #00000099;
+
+  --dz-elev-1: 0 1px 2px #00000066, 0 2px 8px #00000052;
+  --dz-elev-2: 0 2px 4px #00000066, 0 8px 24px #00000080;
+  --dz-elev-3: 0 4px 8px #00000066, 0 16px 48px #000000a6;
+}

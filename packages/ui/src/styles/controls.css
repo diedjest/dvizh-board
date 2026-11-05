@@ -1,0 +1,338 @@
+/* Buttons, inputs, keycaps, tooltips, menus, empty states. */
+
+/* ---- Text buttons ------------------------------------------------------------------------ */
+.dz-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--dz-sp-3);
+  min-height: var(--dz-control);
+  min-width: var(--dz-control);
+  padding: 0 var(--dz-sp-4);
+  color: var(--dz-text);
+  background: var(--dz-bg-raised);
+  border: 1px solid var(--dz-border-strong);
+  border-radius: var(--dz-radius-md);
+  font-weight: var(--dz-fw-medium);
+  white-space: nowrap;
+  transition:
+    background var(--dz-dur-fast) var(--dz-ease),
+    border-color var(--dz-dur-fast) var(--dz-ease);
+}
+
+.dz-btn:hover:not(:disabled) {
+  background: var(--dz-bg-hover);
+}
+
+.dz-btn:active:not(:disabled) {
+  background: var(--dz-bg-active);
+}
+
+.dz-btn:disabled {
+  opacity: 0.5;
+}
+
+.dz-btn--primary {
+  color: var(--dz-accent-text);
+  background: var(--dz-accent);
+  border-color: var(--dz-accent);
+}
+
+.dz-btn--primary:hover:not(:disabled),
+.dz-btn--primary:active:not(:disabled) {
+  background: var(--dz-accent-hover);
+  border-color: var(--dz-accent-hover);
+}
+
+.dz-btn--ghost {
+  color: var(--dz-text-muted);
+  background: transparent;
+  border-color: transparent;
+}
+
+.dz-btn--ghost:hover:not(:disabled) {
+  color: var(--dz-text);
+}
+
+.dz-btn--danger {
+  color: var(--dz-danger-text);
+  background: var(--dz-danger);
+  border-color: var(--dz-danger);
+}
+
+.dz-btn--danger:hover:not(:disabled),
+.dz-btn--danger:active:not(:disabled) {
+  background: var(--dz-danger);
+  filter: brightness(0.92);
+}
+
+/* ---- Icon buttons ------------------------------------------------------------------------ */
+.dz-iconbtn {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--dz-control);
+  height: var(--dz-control);
+  padding: 0;
+  color: var(--dz-text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--dz-radius-md);
+  transition:
+    background var(--dz-dur-fast) var(--dz-ease),
+    color var(--dz-dur-fast) var(--dz-ease);
+}
+
+.dz-iconbtn:hover:not(:disabled),
+.dz-iconbtn[aria-expanded='true'] {
+  color: var(--dz-text);
+  background: var(--dz-bg-hover);
+}
+
+.dz-iconbtn:active:not(:disabled) {
+  background: var(--dz-bg-active);
+}
+
+.dz-iconbtn:disabled,
+.dz-iconbtn[aria-disabled='true'] {
+  opacity: 0.4;
+}
+
+.dz-iconbtn[aria-pressed='true'],
+.dz-iconbtn[aria-checked='true'],
+.dz-iconbtn[aria-selected='true'] {
+  color: var(--dz-accent-on-soft);
+  background: var(--dz-accent-soft);
+}
+
+.dz-icon {
+  display: block;
+  flex: none;
+  width: var(--dz-icon);
+  height: var(--dz-icon);
+}
+
+/* ---- Fields ------------------------------------------------------------------------------ */
+.dz-input {
+  min-height: var(--dz-control);
+  padding: 0 var(--dz-sp-3);
+  color: var(--dz-text);
+  background: var(--dz-bg-raised);
+  border: 1px solid var(--dz-border-strong);
+  border-radius: var(--dz-radius-md);
+}
+
+.dz-input:focus-visible {
+  outline-offset: 0;
+  border-color: var(--dz-focus);
+}
+
+.dz-input:disabled {
+  opacity: 0.6;
+}
+
+.dz-input::placeholder {
+  color: var(--dz-text-subtle);
+}
+
+.dz-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dz-sp-2);
+  color: var(--dz-text-muted);
+  font-size: var(--dz-fs-sm);
+}
+
+/* ---- Keycaps ----------------------------------------------------------------------------- */
+.dz-kbd {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--dz-sp-1);
+  color: var(--dz-text-subtle);
+  font-family: var(--dz-font-mono);
+  font-size: var(--dz-fs-xs);
+  white-space: nowrap;
+}
+
+.dz-kbd kbd {
+  min-width: 18px;
+  padding: 1px var(--dz-sp-2);
+  text-align: center;
+  color: var(--dz-text-muted);
+  background: var(--dz-bg-chrome);
+  border: 1px solid var(--dz-border);
+  border-radius: var(--dz-radius-sm);
+  font: inherit;
+}
+
+/* ---- Tooltips (text comes from data-tip, filled through t()) ----------------------------- */
+[data-tip] {
+  position: relative;
+}
+
+[data-tip]::after {
+  position: absolute;
+  z-index: var(--dz-z-flyout);
+  top: calc(100% + var(--dz-sp-2));
+  left: 50%;
+  padding: var(--dz-sp-2) var(--dz-sp-3);
+  color: var(--dz-bg-chrome);
+  background: var(--dz-text);
+  border-radius: var(--dz-radius-sm);
+  font-size: var(--dz-fs-sm);
+  font-weight: var(--dz-fw-medium);
+  line-height: var(--dz-lh-tight);
+  white-space: nowrap;
+  pointer-events: none;
+  content: attr(data-tip);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-50%);
+  transition: opacity var(--dz-dur-fast) var(--dz-ease);
+}
+
+[data-tip][data-tip-side='right']::after {
+  top: 50%;
+  left: calc(100% + var(--dz-sp-3));
+  transform: translateY(-50%);
+}
+
+[data-tip][data-tip-side='top']::after {
+  top: auto;
+  bottom: calc(100% + var(--dz-sp-2));
+}
+
+[data-tip][data-tip-side='left']::after {
+  top: 50%;
+  right: calc(100% + var(--dz-sp-3));
+  left: auto;
+  transform: translateY(-50%);
+}
+
+@media (hover: hover) {
+  [data-tip]:hover::after,
+  [data-tip]:focus-visible::after {
+    opacity: 1;
+    visibility: visible;
+    transition-delay: 450ms;
+  }
+}
+
+/* A tip never sits on top of the menu that the same button opened. */
+[data-tip][aria-expanded='true']::after {
+  visibility: hidden;
+}
+
+/* ---- Menus (flyouts, app menu) ----------------------------------------------------------- */
+.dz-menu {
+  position: absolute;
+  z-index: var(--dz-z-flyout);
+  min-width: 200px;
+  padding: var(--dz-sp-2);
+  background: var(--dz-bg-raised);
+  border: 1px solid var(--dz-border);
+  border-radius: var(--dz-radius-lg);
+  box-shadow: var(--dz-elev-2);
+}
+
+.dz-menu__heading {
+  padding: var(--dz-sp-3) var(--dz-sp-3) var(--dz-sp-2);
+  color: var(--dz-text-subtle);
+  font-size: var(--dz-fs-xs);
+  font-weight: var(--dz-fw-strong);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.dz-menu__sep {
+  height: 1px;
+  margin: var(--dz-sp-2) calc(var(--dz-sp-2) * -1);
+  background: var(--dz-border);
+}
+
+.dz-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--dz-sp-3);
+  width: 100%;
+  min-height: var(--dz-control);
+  padding: 0 var(--dz-sp-3);
+  color: var(--dz-text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--dz-radius-md);
+}
+
+.dz-menu__item:hover:not(:disabled),
+.dz-menu__item:focus-visible {
+  background: var(--dz-bg-hover);
+  outline: none;
+}
+
+.dz-menu__item:focus-visible {
+  box-shadow: inset 0 0 0 var(--dz-focus-width) var(--dz-focus);
+}
+
+.dz-menu__item:disabled {
+  opacity: 0.45;
+}
+
+.dz-menu__label {
+  flex: 1;
+  min-width: 0;
+}
+
+.dz-menu__check {
+  display: inline-flex;
+  flex: none;
+  width: var(--dz-icon);
+  height: var(--dz-icon);
+  color: var(--dz-accent);
+}
+
+/* ---- Empty states ------------------------------------------------------------------------ */
+.dz-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--dz-sp-3);
+  padding: var(--dz-sp-8) var(--dz-sp-5);
+  color: var(--dz-text-muted);
+  text-align: center;
+}
+
+.dz-empty .dz-icon {
+  width: 28px;
+  height: 28px;
+  color: var(--dz-text-subtle);
+}
+
+.dz-empty__title {
+  color: var(--dz-text);
+  font-weight: var(--dz-fw-medium);
+}
+
+.dz-empty__hint {
+  max-width: 28ch;
+  font-size: var(--dz-fs-sm);
+}
+
+/* ---- Alerts ------------------------------------------------------------------------------ */
+.dz-alert {
+  padding: var(--dz-sp-3) var(--dz-sp-4);
+  color: var(--dz-text);
+  background: var(--dz-danger-soft);
+  border: 1px solid var(--dz-danger);
+  border-radius: var(--dz-radius-md);
+}
+
+.dz-notice {
+  padding: var(--dz-sp-3) var(--dz-sp-5);
+  color: var(--dz-text);
+  background: var(--dz-danger-soft);
+  border-bottom: 1px solid var(--dz-danger);
+  font-size: var(--dz-fs-sm);
+}

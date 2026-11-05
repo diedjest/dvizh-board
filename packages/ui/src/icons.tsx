@@ -1,0 +1,232 @@
+/**
+ * The icon set: 24 x 24 outline glyphs drawn for this app, one stroke weight, `currentColor`.
+ * Icons are decoration (`aria-hidden`); the control that holds one carries the accessible name.
+ */
+import type { ReactElement, ReactNode } from 'react';
+
+const GLYPHS = {
+  back: <path d="M15 5l-7 7 7 7" />,
+  boards: (
+    <>
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" />
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
+    </>
+  ),
+  undo: (
+    <>
+      <path d="M9 14L4 9l5-5" />
+      <path d="M4 9h10.5a5.5 5.5 0 010 11H11" />
+    </>
+  ),
+  redo: (
+    <>
+      <path d="M15 14l5-5-5-5" />
+      <path d="M20 9H9.5a5.5 5.5 0 000 11H13" />
+    </>
+  ),
+  chevronLeft: <path d="M14.5 6l-6 6 6 6" />,
+  chevronRight: <path d="M9.5 6l6 6-6 6" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6" />
+      <path d="M20 20l-4.5-4.5" />
+    </>
+  ),
+  more: (
+    <>
+      <circle cx="6" cy="12" r="1.2" />
+      <circle cx="12" cy="12" r="1.2" />
+      <circle cx="18" cy="12" r="1.2" />
+    </>
+  ),
+  fit: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />,
+  dock: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <path d="M14.5 4.5v15" />
+    </>
+  ),
+  pages: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <path d="M3.5 14.5h17" />
+    </>
+  ),
+  page: (
+    <>
+      <path d="M7 3.5h7l4 4V19a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 015 19V5A1.5 1.5 0 017 3.5z" />
+      <path d="M14 3.5V8h4" />
+    </>
+  ),
+  pencil: (
+    <>
+      <path d="M4 20l1-4L16.5 4.5a2 2 0 013 3L8 19z" />
+      <path d="M14 7l3 3" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7" />
+      <path d="M10.5 11v5M13.5 11v5" />
+    </>
+  ),
+  select: <path d="M6 3.5l12.5 7.2-5.4 1.5-2.1 5.6z" />,
+  hand: (
+    <>
+      <path d="M8 13V6.5a1.5 1.5 0 013 0V11" />
+      <path d="M11 5.5v-1a1.5 1.5 0 013 0V11" />
+      <path d="M14 6.5a1.5 1.5 0 013 0V14a6 6 0 01-6 6h-.5a5 5 0 01-4-2l-3-4.2a1.5 1.5 0 012.4-1.8L8 14" />
+    </>
+  ),
+  pen: (
+    <>
+      <path d="M4 20l1.2-4.2L15.5 5.5l3 3L8.2 18.8z" />
+      <path d="M13.5 7.5l3 3" />
+    </>
+  ),
+  highlighter: (
+    <>
+      <path d="M13 4.5l6.5 6.5-7 7-6.5-6.5z" />
+      <path d="M5.5 13.5L4 19l5.5-1.5" />
+      <path d="M12 20h8" />
+    </>
+  ),
+  eraser: (
+    <>
+      <path d="M5.5 14.5l8-8a2 2 0 012.8 0l3 3a2 2 0 010 2.8l-7.2 7.2H8z" />
+      <path d="M9 11l5 5" />
+    </>
+  ),
+  line: (
+    <>
+      <path d="M6 18L18 6" />
+      <circle cx="5.5" cy="18.5" r="1.3" />
+      <circle cx="18.5" cy="5.5" r="1.3" />
+    </>
+  ),
+  rect: <rect x="4" y="6.5" width="16" height="11" rx="1.5" />,
+  ellipse: <ellipse cx="12" cy="12" rx="8" ry="6" />,
+  text: <path d="M5 6.5V5h14v1.5M12 5v14M9 19h6" />,
+  formula: <path d="M17.5 5.5H7l5.5 6.5L7 18.5h10.5" />,
+  point: (
+    <>
+      <circle cx="12" cy="12" r="2.2" />
+      <circle cx="12" cy="12" r="7" strokeDasharray="2 3" />
+    </>
+  ),
+  algebra: (
+    <>
+      <path d="M8 20c2 0 3-1 3-4V8c0-3 1-4 3-4" />
+      <path d="M7 11.5h6.5" />
+      <path d="M15.5 13.5l4.5 6M20 13.5l-4.5 6" />
+    </>
+  ),
+  properties: (
+    <>
+      <path d="M4 7h8M16 7h4M4 17h3M11 17h9" />
+      <circle cx="14" cy="7" r="2" />
+      <circle cx="9" cy="17" r="2" />
+    </>
+  ),
+  cas: (
+    <>
+      <path d="M5 6l6 6-6 6" />
+      <path d="M13 18.5h6.5" />
+    </>
+  ),
+  history: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
+  cube: (
+    <>
+      <path d="M12 3.5l7.5 4.2v8.6L12 20.5l-7.5-4.2V7.7z" />
+      <path d="M4.5 7.7L12 12l7.5-4.3M12 12v8.5" />
+    </>
+  ),
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="3.8" />
+      <path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6L18 18M18 6l-1.4 1.4M7.4 16.6L6 18" />
+    </>
+  ),
+  moon: <path d="M19.5 14.5A7.5 7.5 0 019.5 4.5a7.5 7.5 0 1010 10z" />,
+  monitor: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="11.5" rx="2" />
+      <path d="M9 20h6M12 16v4" />
+    </>
+  ),
+  touch: (
+    <>
+      <path d="M9 11V6.5a1.5 1.5 0 013 0V11" />
+      <path d="M12 9.5a1.5 1.5 0 013 0V12M15 11a1.5 1.5 0 013 0v4a6 6 0 01-6 6h-.5a5 5 0 01-4-2l-2.5-3.5A1.5 1.5 0 018 13.5L9 15" />
+    </>
+  ),
+  keyboard: (
+    <>
+      <rect x="3.5" y="6.5" width="17" height="11" rx="2" />
+      <path d="M7 10.5h.01M10 10.5h.01M13 10.5h.01M16 10.5h.01M8 14h8" />
+    </>
+  ),
+  grid: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="2" />
+      <path d="M4 12h16M12 4v16" />
+    </>
+  ),
+} satisfies Record<string, ReactNode>;
+
+export type IconName = keyof typeof GLYPHS;
+
+export interface IconProps {
+  readonly name: IconName;
+  readonly className?: string;
+}
+
+export function Icon({ name, className }: IconProps): ReactElement {
+  return (
+    <svg
+      className={className === undefined ? 'dz-icon' : `dz-icon ${className}`}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {GLYPHS[name]}
+    </svg>
+  );
+}
+
+/** The product mark: a plane with a curve through it. Uses `currentColor`. */
+export function BrandMark({ className }: { readonly className?: string }): ReactElement {
+  return (
+    <svg
+      className={className ?? 'dz-brand__mark'}
+      viewBox="0 0 40 40"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="3" y="3" width="34" height="34" rx="9" />
+      <path d="M9 20h22M20 9v22" opacity="0.35" />
+      <path d="M10 29c5 0 6-10 10-10s5-6 10-8" />
+    </svg>
+  );
+}
