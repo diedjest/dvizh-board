@@ -69,7 +69,7 @@ describe('BoardEngine: the facade of section 8.1', () => {
     const rig = await openEngine();
     const e = rig.engine;
     expect(e.tools.activeId).toBe('select');
-    expect(e.tools.ids).toEqual(['select', 'hand', 'pen']);
+    expect(e.tools.ids).toEqual(['select', 'hand', 'pen', 'highlighter', 'laser']);
     expect(e.camera.pageId).toBe(e.board.view.currentPageId);
     expect(e.camera.camera.zoom).toBe(1);
     expect(e.session.getState().currentPageId).toBe(e.board.view.currentPageId);
@@ -551,7 +551,7 @@ describe('BoardEngine: the session', () => {
     const rig = await openEngine();
     await rig.engine.dispose();
     rig.board.sessionState = new TextEncoder().encode(
-      JSON.stringify({ v: 1, activeTool: 'laser', snapEnabled: false }),
+      JSON.stringify({ v: 1, activeTool: 'eraser', snapEnabled: false }),
     );
     const again = await openEngine({}, { repo: rig.repo, id: rig.board.id });
     expect(again.engine.tools.activeId).toBe('select');

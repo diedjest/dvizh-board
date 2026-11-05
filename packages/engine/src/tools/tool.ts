@@ -42,6 +42,8 @@ export interface InkContext {
   readonly readOnly: () => boolean;
   /** The theme of the shown page, for resolving color tokens on the wet layer. */
   readonly theme: () => Theme;
+  /** Milliseconds on a monotonic clock (`performance.now`); the laser's trail fades by it. */
+  readonly now: () => number;
 }
 
 /** What a tool may use. Tools get everything through this, never through globals. */

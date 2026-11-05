@@ -11,6 +11,7 @@
 import type { DrawContext, PathData } from '@dvizh/draw';
 import {
   ChunkPathCache,
+  HIGHLIGHTER_WIDTH,
   PressureModel,
   StrokeBuilder,
   penWidth,
@@ -18,19 +19,30 @@ import {
   type SmoothingLevel,
   type StrokeRenderOptions,
 } from '@dvizh/ink';
-import { resolveColor, type Camera } from '@dvizh/render';
-import type { StrokeStyle } from '@dvizh/schema';
+import {
+  NORMAL_INK_COMPOSITING,
+  resolveColor,
+  type Camera,
+  type InkCompositing,
+} from '@dvizh/render';
+import type { StrokeItem, StrokeStyle } from '@dvizh/schema';
 import type { BoardPointerEvent, PointerSample } from '../input/types';
 import { strokeRecords, topIndexes } from '../ink/records';
+import type { PenSettings } from '../ink/settings';
 import type { WetPainter } from '../ink/wet';
 import { IDLE, Tool, ToolState, type ToolContext } from './tool';
 
 export const PEN_TOOL_ID = 'pen';
+export const HIGHLIGHTER_TOOL_ID = 'highlighter';
 
 /** The label the pen's transaction carries: what the history shows for the undo step. */
 export const STROKE_ADD_LABEL = 'stroke.add';
 
-/** The child state while the pen is down. */
+/**
+ * The child state while the pen is down. The highlighter is the same state with a few choices
+ * different (`HighlighterDrawing`): what the stroke is called, its style, how pressure is read and
+ * how the wet layer is blended.
+ */
 export class PenDrawing extends ToolState {
   #pointerId = -1;
   #builder = new StrokeBuilder();
@@ -55,18 +67,8 @@ export class PenDrawing extends ToolState {
     const e = info as BoardPointerEvent;
     const settings = this.ctx.ink.settings.getState();
     this.#pointerId = e.pointerId;
-    this.#style = {
-      color: settings.color,
-      width: penWidth(settings.widthPreset),
-      dash: settings.dash,
-      opacity: 1,
-    };
-    const mode: PressureMode = e.hasPressure
-      ? 'device'
-      : settings.mouseThinning === 'velocity'
-        ? 'velocity'
-        : 'constant';
-    this.#model = new PressureModel(mode);
+    this.#style = this.strokeStyle(settings);
+    this.#model = new PressureModel(this.pressureMode(e, settings));
     this.#builder = new StrokeBuilder();
     this.#closed = { smoothing: 'medium', paths: [] };
     this.#live = null;
@@ -74,8 +76,44 @@ export class PenDrawing extends ToolState {
 
     const painter: WetPainter = (dc, camera) => this.#paint(dc, camera);
     this.#painter = painter;
-    this.ctx.ink.wet.set(painter);
+    this.ctx.ink.wet.set(
+      painter,
+      this.wetBlend === 'normal'
+        ? NORMAL_INK_COMPOSITING
+        : { blend: this.wetBlend, opacity: this.#style.opacity },
+    );
     this.ctx.ink.wet.markInput();
+  }
+
+  /** The tool name the stroke records carry. */
+  protected get strokeTool(): StrokeItem['props']['tool'] {
+    return 'pen';
+  }
+
+  /** The style of the stroke about to be drawn. */
+  protected strokeStyle(settings: PenSettings): StrokeStyle {
+    return {
+      color: settings.color,
+      width: penWidth(settings.widthPreset),
+      dash: settings.dash,
+      opacity: 1,
+    };
+  }
+
+  /** Where the stroke's pressure comes from. A pen reports it; a mouse is thinned or constant. */
+  protected pressureMode(e: BoardPointerEvent, settings: PenSettings): PressureMode {
+    if (e.hasPressure) return 'device';
+    return settings.mouseThinning === 'velocity' ? 'velocity' : 'constant';
+  }
+
+  /** How the wet layer is blended with the page while this stroke is drawn. */
+  protected get wetBlend(): InkCompositing['blend'] {
+    return 'normal';
+  }
+
+  /** The opacity the wet painter fills with (a blended layer carries the opacity itself). */
+  protected wetFillOpacity(style: StrokeStyle): number {
+    return style.opacity;
   }
 
   override onPointerMove(e: BoardPointerEvent): void {
@@ -141,7 +179,7 @@ export class PenDrawing extends ToolState {
     const options = this.#renderOptions();
     const fill = {
       color: resolveColor(this.#style.color, this.ctx.ink.theme()),
-      opacity: this.#style.opacity,
+      opacity: this.wetFillOpacity(this.#style),
     };
     dc.save();
     try {
@@ -219,7 +257,7 @@ export class PenDrawing extends ToolState {
       const records = strokeRecords({
         chunks,
         pageId,
-        tool: 'pen',
+        tool: this.strokeTool,
         style: this.#style,
         pressureEnabled: this.#model.enabled,
         indexes: topIndexes(this.ctx.store, pageId, chunks.length),
@@ -244,8 +282,41 @@ export class PenDrawing extends ToolState {
   }
 }
 
+/**
+ * The highlighter's stroke (ARCHITECTURE.md 13.1): stored like a pen stroke with the tool name
+ * `highlighter`, one constant width (no pressure, so the outline is the same wherever the pen
+ * presses), solid. It is drawn opaque and multiplied with the page, on L3 as a whole layer and on
+ * L1 as one filled outline, so a stroke that crosses itself keeps one even tone.
+ */
+export class HighlighterDrawing extends PenDrawing {
+  protected override get strokeTool(): StrokeItem['props']['tool'] {
+    return 'highlighter';
+  }
+
+  protected override strokeStyle(settings: PenSettings): StrokeStyle {
+    return {
+      color: settings.highlighterColor,
+      width: HIGHLIGHTER_WIDTH,
+      dash: 'solid',
+      opacity: 1,
+    };
+  }
+
+  protected override pressureMode(): PressureMode {
+    return 'constant';
+  }
+
+  protected override get wetBlend(): InkCompositing['blend'] {
+    return 'multiply';
+  }
+
+  protected override wetFillOpacity(): number {
+    return 1;
+  }
+}
+
 export class PenTool extends Tool {
-  readonly id = PEN_TOOL_ID;
+  readonly id: string = PEN_TOOL_ID;
   /** A pen's barrel button or eraser end erases for that stroke (once an eraser exists). */
   override eraserOverride = true;
 
@@ -260,5 +331,14 @@ export class PenTool extends Tool {
     if (e.button !== 0 || e.eraser) return;
     if (this.ctx.ink.readOnly() || this.ctx.ink.page() === null) return;
     this.transition('drawing', e);
+  }
+}
+
+export class HighlighterTool extends PenTool {
+  override readonly id: string = HIGHLIGHTER_TOOL_ID;
+
+  constructor(ctx: ToolContext) {
+    super(ctx);
+    this.children = { drawing: HighlighterDrawing };
   }
 }

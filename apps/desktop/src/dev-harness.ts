@@ -11,7 +11,7 @@
  * the `[smoke]` prefix the shell adds. These are diagnostics for developers, not user-facing text,
  * so they bypass `t()`.
  */
-import { BoardLibrary } from '@dvizh/engine';
+import { BoardLibrary, mountLowLatencyHarness, type S1Report } from '@dvizh/engine';
 import type { BoardId, Platform } from '@dvizh/platform';
 import { createTauriPlatform } from '@dvizh/platform-tauri';
 import { invoke } from '@tauri-apps/api/core';
@@ -25,7 +25,8 @@ type Job =
       readonly compactAfterOps: number;
     }
   | { readonly role: 'verify' }
-  | { readonly role: 'roundtrip' };
+  | { readonly role: 'roundtrip' }
+  | { readonly role: 's1'; readonly auto: boolean };
 
 function report(line: string): Promise<void> {
   return invoke('dev_report', { line });
@@ -34,7 +35,9 @@ function report(line: string): Promise<void> {
 function isJob(value: unknown): value is Job {
   if (typeof value !== 'object' || value === null) return false;
   const role = (value as { role?: unknown }).role;
-  return role === 's4' || role === 'edit' || role === 'verify' || role === 'roundtrip';
+  return (
+    role === 's4' || role === 'edit' || role === 'verify' || role === 'roundtrip' || role === 's1'
+  );
 }
 
 async function sha256Hex(data: Uint8Array): Promise<string> {
@@ -180,6 +183,106 @@ async function runRoundtrip(platform: Platform): Promise<void> {
   await report(`ROUNDTRIP ok=true pages=${titles.join('|')} title=${title}`);
 }
 
+/** The native log keeps 2,000 characters a line, so a report travels as numbered base64 parts. */
+const REPORT_PART_CHARS = 1400;
+
+function reportParts(json: string, id: number): string[] {
+  const bytes = new TextEncoder().encode(json);
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  const data = btoa(binary);
+  const n = Math.max(1, Math.ceil(data.length / REPORT_PART_CHARS));
+  return Array.from(
+    { length: n },
+    (_, i) =>
+      `S1-REPORT-PART id=${id} i=${i + 1} n=${n} data=${data.slice(i * REPORT_PART_CHARS, (i + 1) * REPORT_PART_CHARS)}`,
+  );
+}
+
+/**
+ * Spike S1 (ARCHITECTURE.md 23.1): shows the low-latency harness over the app. With `auto`, it also
+ * draws synthetic strokes in both modes and reports; otherwise it waits for a person with a pen
+ * (docs/spike-s1.md) and reports each time they press "Copy report".
+ */
+async function runS1(platform: Platform, job: Extract<Job, { role: 's1' }>): Promise<void> {
+  const root = document.createElement('div');
+  root.style.cssText = 'position:fixed;inset:0;z-index:2147482000;background:Canvas;';
+  document.body.append(root);
+  let reportId = 0;
+  const harness = await mountLowLatencyHarness(root, {
+    platform,
+    log: (line) => {
+      if (line.startsWith('S1-REPORT ')) {
+        reportId += 1;
+        for (const part of reportParts(line.slice('S1-REPORT '.length), reportId)) {
+          void report(part);
+        }
+      } else {
+        void report(line);
+      }
+    },
+  });
+  await report(`S1-READY auto=${job.auto} dpr=${window.devicePixelRatio}`);
+  if (!job.auto) return;
+
+  const summarize = (mode: S1Report['synchronized']): string =>
+    `strokes=${mode.strokes} inputs=${mode.inputs} granted=${String(mode.desynchronizedGranted)} ` +
+    `drawP50=${mode.inputToDrawMs?.p50 ?? '-'} drawP95=${mode.inputToDrawMs?.p95 ?? '-'} ` +
+    `nextFrame=${mode.nextFrameShare ?? '-'} paintP95=${mode.wetPaintMs?.p95 ?? '-'} ` +
+    `handoffs=${mode.handoffs.count} split=${mode.handoffs.split} errors=${harness.errors.length}`;
+  try {
+    await harness.runSynthetic({ strokes: 6, points: 60 });
+    const sync = harness.report();
+    await report(`S1-AUTO mode=normal ${summarize(sync.synchronized)}`);
+    harness.setDesynchronized(true);
+    await harness.runSynthetic({ strokes: 6, points: 60 });
+    const desync = harness.report();
+    await report(`S1-AUTO mode=desynchronized ${summarize(desync.desynchronized)}`);
+    const ok =
+      sync.synchronized.strokes === 6 &&
+      desync.desynchronized.strokes === 6 &&
+      sync.synchronized.handoffs.count === 6 &&
+      desync.desynchronized.handoffs.count === 6 &&
+      harness.errors.length === 0;
+    // The other two ink tools in the same real window: a highlighter stroke is stored and leaves
+    // the wet layer normal again; the laser stores nothing and adds no undo step.
+    const { engine } = harness;
+    const items = (): readonly unknown[] => {
+      const page = engine.board.view.currentPageId;
+      return page === null ? [] : engine.store.query.itemsByPage(page);
+    };
+    const before = items().length;
+    engine.tools.activate('highlighter');
+    await harness.runSynthetic({ strokes: 2, points: 40 });
+    const afterHighlighter = items().length;
+    const wetBlend = engine.renderer.core?.layers.inkCompositing.blend ?? 'unknown';
+    const canUndo = engine.store.canUndo;
+    engine.tools.activate('laser');
+    await harness.runSynthetic({ strokes: 2, points: 40 });
+    const afterLaser = items().length;
+    const tools = {
+      highlighterStored: afterHighlighter - before,
+      wetBlendAfter: wetBlend,
+      laserStored: afterLaser - afterHighlighter,
+      laserAddedUndo: engine.store.canUndo !== canUndo,
+    };
+    await report(
+      `S1-AUTO-TOOLS ${Object.entries(tools)
+        .map(([k, v]) => `${k}=${String(v)}`)
+        .join(' ')}`,
+    );
+    const toolsOk =
+      tools.highlighterStored === 2 &&
+      tools.wetBlendAfter === 'normal' &&
+      tools.laserStored === 0 &&
+      !tools.laserAddedUndo &&
+      harness.errors.length === 0;
+    await report(`S1-AUTO-DONE ok=${ok && toolsOk}`);
+  } catch (error) {
+    await report(`S1-AUTO-DONE ok=false error=${String(error)}`);
+  }
+}
+
 /** Runs the job named in the preferences, if there is one. Never throws. */
 export async function maybeRunHarness(): Promise<void> {
   try {
@@ -190,6 +293,7 @@ export async function maybeRunHarness(): Promise<void> {
     if (job.role === 's4') await runS4(platform, job);
     else if (job.role === 'edit') await runEdit(platform, job);
     else if (job.role === 'verify') await runVerify(platform);
+    else if (job.role === 's1') await runS1(platform, job);
     else await runRoundtrip(platform);
   } catch (error) {
     await report(`HARNESS-FAILED ${String(error)}`).catch(() => undefined);

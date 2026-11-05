@@ -146,9 +146,30 @@ export {
   isPenWidthPreset,
   isSmoothingLevel,
   penWidth,
+  HIGHLIGHTER_WIDTH,
 } from '@dvizh/ink';
 export type { MouseThinning, PenWidthPreset, SmoothingLevel } from '@dvizh/ink';
-export { STROKE_ADD_LABEL, PEN_TOOL_ID, PenDrawing, PenTool } from './tools/pen';
+export { DEFAULT_FEATURES, decodeFeatures } from './features';
+export type { EngineFeatures } from './features';
+export {
+  HIGHLIGHTER_TOOL_ID,
+  HighlighterDrawing,
+  HighlighterTool,
+  STROKE_ADD_LABEL,
+  PEN_TOOL_ID,
+  PenDrawing,
+  PenTool,
+} from './tools/pen';
+export {
+  LASER_DOT_RADIUS_PX,
+  LASER_MAX_WIDTH_PX,
+  LASER_MIN_WIDTH_PX,
+  LASER_TOOL_ID,
+  LaserPointing,
+  LaserTool,
+} from './tools/laser';
+export { LASER_FADE_MS, LASER_MAX_POINTS, LaserTrail, laserAlpha } from './ink/laser-trail';
+export type { LaserPoint, LaserSegment, LaserTrailOptions } from './ink/laser-trail';
 export { strokeRecords, topIndexes } from './ink/records';
 export type { StrokeRecordInput } from './ink/records';
 export { WET_STATS_WINDOW, WetInk } from './ink/wet';
@@ -164,3 +185,15 @@ export type {
   CommandOutcome,
   EngineSnapshot,
 } from './commands/types';
+
+// --- Spike S1 harness (M06b): development only; apps import it behind `import.meta.env.DEV` ---
+export { mountLowLatencyHarness, stat } from './dev/low-latency-harness';
+export type {
+  FlickerMark,
+  HandoffRecord,
+  LowLatencyHarness,
+  LowLatencyHarnessOptions,
+  ModeReport,
+  S1Report,
+  Stat,
+} from './dev/low-latency-harness';

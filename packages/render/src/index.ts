@@ -31,7 +31,7 @@ export { RenderCore } from './core';
 export type { RenderCoreOptions } from './core';
 export { DirtyTracker, LAYER_IDS } from './dirty';
 export type { LayerId } from './dirty';
-export { LayerManager } from './layers';
+export { LayerManager, NORMAL_INK_COMPOSITING } from './layers';
 export type {
   CanvasDrawer,
   CanvasDrawerLayer,
@@ -39,6 +39,7 @@ export type {
   HostLayer,
   HostPaint,
   HostSync,
+  InkCompositing,
   LayerManagerOptions,
 } from './layers';
 export { measure, observeSize } from './resize';

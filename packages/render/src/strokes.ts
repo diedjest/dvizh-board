@@ -131,6 +131,9 @@ export class StrokeContent implements StaticContentSource {
           pathSmoothing = smoothing;
         }
         dc.transform(itemMatrix(stroke));
+        // A highlighter multiplies with what is under it (the ink on this layer). It is one filled
+        // outline, so crossing itself does not darken it; only other items do.
+        if (stroke.props.tool === 'highlighter') dc.setBlend('multiply');
         dc.fillPath(path, {
           color: resolveColor(stroke.props.style.color, options.theme()),
           opacity: stroke.props.style.opacity * stroke.opacity,

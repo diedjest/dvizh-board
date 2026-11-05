@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@dvizh/render', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   class FakeCore {
-    readonly layers = { setDrawer: () => undefined };
+    readonly layers = { setDrawer: () => undefined, setInkCompositing: () => undefined };
     readonly record = {
       camera: undefined as unknown,
       disposed: false,

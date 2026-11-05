@@ -29,6 +29,12 @@ export function isPenWidthPreset(value: unknown): value is PenWidthPreset {
 }
 
 /**
+ * The highlighter's width, in world units: one constant width, wider than any pen preset. The
+ * highlighter has no width presets.
+ */
+export const HIGHLIGHTER_WIDTH = 20;
+
+/**
  * How strongly the outline softens the stored points. The points themselves are never smoothed
  * (section 13.1); this only shapes the outline that is drawn.
  */

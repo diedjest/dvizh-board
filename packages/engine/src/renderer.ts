@@ -26,6 +26,11 @@ export interface BoardRendererOptions {
   /** What L1 shows: the drawables of the shown page, in z-order. */
   readonly content: StaticContentSource;
   readonly onError?: (error: unknown, site: string) => void;
+  /**
+   * Ask the browser for a low-latency, unsynchronised wet-ink canvas (`features.lowLatencyCanvas`).
+   * It is a hint that only a measurement on real hardware can justify (Spike S1): default false.
+   */
+  readonly lowLatencyCanvas?: boolean;
 }
 
 export class BoardRenderer {
@@ -38,12 +43,14 @@ export class BoardRenderer {
     frameCount: () => this.#core?.scheduler.frameCount ?? 0,
     onActive: (active) => this.#setWetDrawer(active),
     onDirty: () => this.#core?.invalidate('L3'),
+    onCompositing: (compositing) => this.#core?.layers.setInkCompositing(compositing),
   });
 
   readonly #camera: CameraController;
   readonly #drawOverlay: (dc: DrawContext) => void;
   readonly #content: StaticContentSource;
   readonly #onError: ((error: unknown, site: string) => void) | undefined;
+  #lowLatency: boolean;
   #core: RenderCore | null = null;
   #host: HTMLElement | null = null;
   #background: PageBackground | undefined;
@@ -54,6 +61,20 @@ export class BoardRenderer {
     this.#drawOverlay = options.drawOverlay;
     this.#content = options.content;
     this.#onError = options.onError;
+    this.#lowLatency = options.lowLatencyCanvas === true;
+  }
+
+  /** Whether the wet-ink canvas is requested as `desynchronized` the next time the renderer mounts. */
+  get lowLatencyCanvas(): boolean {
+    return this.#lowLatency;
+  }
+
+  /**
+   * Chooses the `desynchronized` hint for the wet-ink canvas. A canvas context's attributes are
+   * fixed when it is created, so this takes effect at the next `mount` (unmount and mount again).
+   */
+  setLowLatencyCanvas(on: boolean): void {
+    this.#lowLatency = on;
   }
 
   get mounted(): boolean {
@@ -78,10 +99,12 @@ export class BoardRenderer {
       }),
       ...(this.#background === undefined ? {} : { background: this.#background }),
       ...(this.#onError === undefined ? {} : { onError: this.#onError }),
+      layers: { desynchronizedInk: this.#lowLatency },
     });
     this.#core = core;
     this.#host = host;
     core.layers.setDrawer('L5', ({ dc }) => this.#drawOverlay(dc));
+    core.layers.setInkCompositing(this.wet.compositing);
     if (this.wet.active) this.#setWetDrawer(true);
 
     const size = measure(host);

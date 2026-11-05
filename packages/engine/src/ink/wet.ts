@@ -8,7 +8,7 @@
  * in the same frame in which the committed stroke appears on L1.
  */
 import type { DrawContext } from '@dvizh/draw';
-import type { Camera } from '@dvizh/render';
+import { NORMAL_INK_COMPOSITING, type Camera, type InkCompositing } from '@dvizh/render';
 
 /** Draws the wet content in world space; `dc` is in screen space, so use `camera.matrix()`. */
 export type WetPainter = (dc: DrawContext, camera: Camera) => void;
@@ -22,6 +22,8 @@ export interface WetInkOptions {
   readonly onActive: (active: boolean) => void;
   /** The layer needs a redraw: mark L3 dirty and ask for a frame. */
   readonly onDirty: () => void;
+  /** How the layer combines with L1 changed (a highlighter's multiply, back to normal). */
+  readonly onCompositing?: (compositing: InkCompositing) => void;
 }
 
 /** What has been measured since the last `resetStats`. Durations are milliseconds. */
@@ -49,6 +51,7 @@ interface Pending {
 export class WetInk {
   readonly #options: WetInkOptions;
   #painter: WetPainter | null = null;
+  #compositing: InkCompositing = NORMAL_INK_COMPOSITING;
   #pending: Pending[] = [];
   #inputs = 0;
   #paints = 0;
@@ -65,11 +68,26 @@ export class WetInk {
     return this.#painter !== null;
   }
 
-  /** Shows `painter` on the wet layer, or clears the layer with `null`. Redraws either way. */
-  set(painter: WetPainter | null): void {
+  /** How the layer is combined with L1 right now. Normal whenever nothing is shown. */
+  get compositing(): InkCompositing {
+    return this.#compositing;
+  }
+
+  /**
+   * Shows `painter` on the wet layer, or clears the layer with `null`. Redraws either way.
+   * `compositing` says how the layer is blended with L1 while the painter is shown: a highlighter
+   * paints opaque here and asks for `multiply`, so the stroke multiplies with the page as a
+   * whole, like the committed stroke will. It returns to normal when the layer is cleared.
+   */
+  set(painter: WetPainter | null, compositing: InkCompositing = NORMAL_INK_COMPOSITING): void {
     const was = this.#painter !== null;
     this.#painter = painter;
     if (painter === null) this.#pending = [];
+    const next = painter === null ? NORMAL_INK_COMPOSITING : compositing;
+    if (next.blend !== this.#compositing.blend || next.opacity !== this.#compositing.opacity) {
+      this.#compositing = next;
+      this.#options.onCompositing?.(next);
+    }
     if (was !== (painter !== null)) this.#options.onActive(painter !== null);
     this.#options.onDirty();
   }
