@@ -10,10 +10,10 @@
  */
 import type { DrawContext, PathData } from '@dvizh/draw';
 import {
+  ChunkPathCache,
   PressureModel,
   StrokeBuilder,
   penWidth,
-  strokePath,
   type PressureMode,
   type SmoothingLevel,
   type StrokeRenderOptions,
@@ -38,7 +38,12 @@ export class PenDrawing extends ToolState {
   #lastPressure = 0.5;
   #predicted: { x: number; y: number; pressure: number }[] = [];
   #style: StrokeStyle = { color: { token: 'ink.default' }, width: 4, dash: 'solid', opacity: 1 };
-  #closed: { smoothing: SmoothingLevel; paths: PathData[] } = { smoothing: 'medium', paths: [] };
+  #closed: { smoothing: SmoothingLevel; paths: (readonly PathData[])[] } = {
+    smoothing: 'medium',
+    paths: [],
+  };
+  /** The paths of the chunk being filled, kept between frames so only its newest part is redone. */
+  #live: { origin: object; smoothing: SmoothingLevel; cache: ChunkPathCache } | null = null;
   #painter: WetPainter | null = null;
 
   constructor(ctx: ToolContext) {
@@ -63,6 +68,8 @@ export class PenDrawing extends ToolState {
         : 'constant';
     this.#model = new PressureModel(mode);
     this.#builder = new StrokeBuilder();
+    this.#closed = { smoothing: 'medium', paths: [] };
+    this.#live = null;
     this.#addSamples(e.samples);
 
     const painter: WetPainter = (dc, camera) => this.#paint(dc, camera);
@@ -97,6 +104,8 @@ export class PenDrawing extends ToolState {
   override onCancel(): void {
     this.#predicted = [];
     this.#builder = new StrokeBuilder();
+    this.#closed = { smoothing: 'medium', paths: [] };
+    this.#live = null;
     this.#clearWet();
   }
 
@@ -137,7 +146,8 @@ export class PenDrawing extends ToolState {
     dc.save();
     try {
       dc.transform(camera.matrix());
-      // Chunks that are full never change: draw each from a path made once.
+      // Chunks that are full never change: draw each from paths made once. A chunk that was being
+      // filled on the last frame hands over the paths it already has.
       if (this.#closed.smoothing !== options.smoothing) {
         this.#closed = { smoothing: options.smoothing, paths: [] };
       }
@@ -145,23 +155,58 @@ export class PenDrawing extends ToolState {
       for (let i = 0; i < closed.length; i += 1) {
         const chunk = closed[i];
         if (chunk === undefined) continue;
-        const path = (this.#closed.paths[i] ??= strokePath(chunk.points, options));
-        dc.save();
-        dc.transform([1, 0, 0, 1, chunk.origin.x, chunk.origin.y]);
-        dc.fillPath(path, fill);
-        dc.restore();
+        let paths = this.#closed.paths[i];
+        if (paths === undefined) {
+          const live = this.#live;
+          const cache =
+            live !== null && live.origin === chunk.origin && live.smoothing === options.smoothing
+              ? live.cache
+              : new ChunkPathCache(options);
+          paths = cache.paths(chunk.points, chunk.points.length / 3);
+          this.#closed.paths[i] = paths;
+        }
+        this.#fillChunk(dc, chunk.origin, paths, fill);
       }
-      // The chunk being filled, plus the prediction, is redrawn whole each frame.
-      const live = this.#builder.withPredicted(this.#predicted);
-      if (live !== null) {
-        dc.save();
-        dc.transform([1, 0, 0, 1, live.origin.x, live.origin.y]);
-        dc.fillPath(strokePath(live.points, options), fill);
-        dc.restore();
+      // The chunk being filled: what is already final is kept, the newest dash and the prediction
+      // are redone each frame.
+      const active = this.#builder.active();
+      if (active === null) {
+        this.#live = null;
+      } else {
+        let live = this.#live;
+        if (
+          live === null ||
+          live.origin !== active.origin ||
+          live.smoothing !== options.smoothing
+        ) {
+          live = {
+            origin: active.origin,
+            smoothing: options.smoothing,
+            cache: new ChunkPathCache(options),
+          };
+          this.#live = live;
+        }
+        const withPrediction = this.#builder.withPredicted(this.#predicted);
+        if (withPrediction !== null) {
+          const paths = live.cache.paths(withPrediction.points, active.points.length / 3);
+          this.#fillChunk(dc, active.origin, paths, fill);
+        }
       }
     } finally {
       dc.restore();
     }
+  }
+
+  #fillChunk(
+    dc: DrawContext,
+    origin: { readonly x: number; readonly y: number },
+    paths: readonly PathData[],
+    fill: { color: string; opacity: number },
+  ): void {
+    dc.save();
+    dc.transform([1, 0, 0, 1, origin.x, origin.y]);
+    for (const path of paths) dc.fillPath(path, fill);
+    dc.restore();
   }
 
   /** Adds the stroke to the document as one transaction (one undo step). */

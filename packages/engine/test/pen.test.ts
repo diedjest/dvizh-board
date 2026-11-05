@@ -1,5 +1,5 @@
 import type { DrawContext, Mat2D, PathData, ResolvedFill } from '@dvizh/draw';
-import { MAX_STROKE_POINTS } from '@dvizh/ink';
+import { DEFAULT_SMOOTHING, MAX_STROKE_POINTS, strokePath } from '@dvizh/ink';
 import type { ItemId, PageId, StrokeItem } from '@dvizh/schema';
 import { decodeStrokePoints } from '@dvizh/schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -594,6 +594,80 @@ describe('Pen tool: the wet layer and the hand-off', () => {
     expect(stats.paintDurations).toHaveLength(1);
     await e.dispose();
   });
+});
+
+describe('Pen tool: the dashed and dotted wet layer', () => {
+  for (const dash of ['dashed', 'dotted'] as const) {
+    it(`${dash}: the last wet frame, across a chunk boundary, is the committed stroke`, async () => {
+      const rig = await penRig();
+      const e = rig.engine;
+      await e.dispatch('pen.set', { dash, widthPreset: 'fine' });
+      const input = e.input;
+      const at = (i: number): { x: number; y: number; p: number } => ({
+        x: 20 + i * 0.9,
+        y: 300 + Math.sin(i / 11) * 60 + Math.cos(i / 5) * 9,
+        p: 0.3 + 0.5 * Math.abs(Math.sin(i / 70)),
+      });
+      let t = 0;
+      input.pointer(pointer('down', { ...at(0), t }, { kind: 'pen' }));
+      let last = at(0);
+      // Redraw after every move, as frames would: the chunk that fills up hands over its paths.
+      for (let m = 0; m < 52; m += 1) {
+        const batch: Pt[] = [];
+        for (let k = 1; k <= 100; k += 1) {
+          t += 2;
+          batch.push({ ...at(m * 100 + k), t });
+        }
+        last = batch[batch.length - 1] as Pt & { p: number };
+        input.pointer(
+          pointer('move', last as Pt, {
+            kind: 'pen',
+            coalesced: batch,
+            predicted: [{ x: last.x + 3, y: last.y + 3, p: last.p, t: t + 2 }],
+          }),
+        );
+        e.renderer.wet.paint(new Recorder(), e.camera.camera, m + 1);
+      }
+      // The pen is lifted where it was, so the wet frame before the lift has every point, and the
+      // prediction goes away with the lift.
+      input.pointer(pointer('move', { ...(last as Pt), t: t + 1 }, { kind: 'pen', predicted: [] }));
+      const dc = new Recorder();
+      e.renderer.wet.paint(dc, e.camera.camera, 100);
+      expect(e.camera.camera.matrix().map((v) => v + 0)).toEqual([1, 0, 0, 1, 0, 0]);
+      input.pointer(pointer('up', { ...(last as Pt), t: t + 2 }, { kind: 'pen' }));
+
+      const strokes = strokesOf(rig);
+      expect(strokes.length).toBe(2);
+      const wet = dc.fills.map(({ path, matrix }) => ({
+        x: matrix[4],
+        y: matrix[5],
+        cmds: Array.from(path.cmds),
+        coords: Array.from(path.coords),
+      }));
+      const committed = strokes.map((stroke) => {
+        const path = strokePath(decodeStrokePoints(stroke.props.points), {
+          size: stroke.props.style.width,
+          pressureEnabled: stroke.props.pressureEnabled,
+          smoothing: DEFAULT_SMOOTHING,
+          dash: stroke.props.style.dash,
+        });
+        return {
+          x: stroke.x,
+          y: stroke.y,
+          cmds: Array.from(path.cmds),
+          coords: Array.from(path.coords),
+        };
+      });
+      // The wet frame draws each chunk as several paths; joined, they are the committed path.
+      for (const [index, stroke] of committed.entries()) {
+        const parts = wet.filter((w) => w.x === stroke.x && w.y === stroke.y);
+        expect(parts.length, `chunk ${index}`).toBeGreaterThan(0);
+        expect(parts.flatMap((w) => w.cmds)).toEqual(stroke.cmds);
+        expect(parts.flatMap((w) => w.coords)).toEqual(stroke.coords);
+      }
+      await e.dispose();
+    }, 60_000);
+  }
 });
 
 describe('Pen tool: where it works', () => {

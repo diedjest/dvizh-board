@@ -7,11 +7,12 @@
  *
  * So far (M06a): `StrokeBuilder` (every sample kept, repeats dropped, chunks of at most 5,000
  * points), `PressureModel` (device, velocity or constant), `strokePath` (outline to `PathData`,
- * with dashes), and the pen's width, smoothing and thinning vocabularies.
+ * with dashes; `ChunkPathCache` for the growing chunk on the wet layer), and the pen's width, smoothing and thinning vocabularies.
  */
 export { StrokeBuilder, boundsOfPoints } from './builder';
 export type { Bounds, StrokeBuilderOptions, StrokeChunk } from './builder';
-export { MAX_DASH_RUNS, splitDashes } from './dash';
+export { ChunkPathCache } from './chunk-path';
+export { DashSplitter, MAX_DASH_RUNS, MIN_TAIL_RUN, splitDashes } from './dash';
 export { PRESSURE_THINNING, polygonsToPath, strokeOutline, strokePath } from './outline';
 export type { Polygon, StrokeRenderOptions } from './outline';
 export {
