@@ -28,6 +28,7 @@ function context(): ToolContext & { invalidations: number } {
       },
     },
     hud: undefined as never,
+    ink: undefined as never,
     get invalidations() {
       return state.invalidations;
     },

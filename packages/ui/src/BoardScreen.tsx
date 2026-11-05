@@ -56,6 +56,13 @@ function useCommandsAndShortcuts(engine: BoardEngine): void {
   const stores = useStores();
   useEffect(() => registerUiCommands(engine, stores), [engine, stores]);
 
+  // The pen's settings are preferences: apply the saved ones, then save what the user changes.
+  const { prefs } = stores;
+  useEffect(() => {
+    engine.ink.hydrate(prefs.savedPen);
+    return engine.ink.subscribe((state) => prefs.setPen(state));
+  }, [engine, prefs]);
+
   const { ui } = stores;
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {

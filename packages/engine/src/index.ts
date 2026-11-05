@@ -126,14 +126,33 @@ export type {
 } from './input/types';
 
 export { IDLE, Tool, ToolState } from './tools/tool';
-export type { ToolCommands, ToolContext, ToolStateClass } from './tools/tool';
+export type { InkContext, ToolCommands, ToolContext, ToolStateClass } from './tools/tool';
 export { ERASER_TOOL_ID, ToolManager, UnknownToolError } from './tools/manager';
 export type { ToolErrorSite, ToolFactory, ToolManagerOptions } from './tools/manager';
 export { HandPanning, HandTool } from './tools/hand';
 export { SelectTool } from './tools/select';
 
 export { BUILTIN_COMMAND_LABEL_KEYS, registerBuiltinCommands } from './commands/builtin';
-export type { ZoomFitArgs } from './commands/builtin';
+export type { PenSetArgs, ZoomFitArgs } from './commands/builtin';
+
+export { DEFAULT_PEN_SETTINGS, InkSettingsStore, decodePenSettings } from './ink/settings';
+export type { PenSettings, PenSettingsListener } from './ink/settings';
+// The pen's vocabularies, for the UI (`ui` reaches `ink` only through `engine`).
+export {
+  MOUSE_THINNING_MODES,
+  PEN_WIDTH_PRESETS,
+  SMOOTHING_LEVELS,
+  isMouseThinning,
+  isPenWidthPreset,
+  isSmoothingLevel,
+  penWidth,
+} from '@dvizh/ink';
+export type { MouseThinning, PenWidthPreset, SmoothingLevel } from '@dvizh/ink';
+export { STROKE_ADD_LABEL, PEN_TOOL_ID, PenDrawing, PenTool } from './tools/pen';
+export { strokeRecords, topIndexes } from './ink/records';
+export type { StrokeRecordInput } from './ink/records';
+export { WET_STATS_WINDOW, WetInk } from './ink/wet';
+export type { WetInkOptions, WetPainter, WetStats } from './ink/wet';
 export { DEFAULT_SHORTCUTS } from './commands/keymap';
 export { CommandRegistry, DuplicateCommandError, UnknownCommandError } from './commands/registry';
 export type { CommandHost } from './commands/registry';

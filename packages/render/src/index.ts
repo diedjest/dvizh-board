@@ -1,7 +1,8 @@
 /**
  * @dvizh/render: Backends, camera math, layers, tiles, item drawers, ItemDef registry.
  *
- * So far: the render foundation (M04a) and page backgrounds with theme resolution (M04b). `Camera`, the on-demand `FrameScheduler`, the `LayerManager`
+ * So far: the render foundation (M04a), page backgrounds with theme resolution (M04b), and
+ * `StrokeContent`, the minimal stroke drawing for L1 until the `ItemDef` registry (M06a). `Camera`, the on-demand `FrameScheduler`, the `LayerManager`
  * for L0 to L6, `Canvas2DBackend`, device-pixel-ratio handling, `StaticLayer` with a direct culled
  * implementation, and `RenderCore` which wires them to a container. Tiles, item drawers and the
  * `ItemDef` registry arrive in later milestones.
@@ -59,6 +60,8 @@ export type {
   StaticDrawable,
   StaticLayer,
 } from './static-layer';
+export { StrokeContent, strokeWorldBounds } from './strokes';
+export type { StrokeContentOptions } from './strokes';
 export {
   MAX_CANVAS_PIXELS,
   MAX_CANVAS_SIDE,

@@ -20,7 +20,7 @@ interface GroupSpec {
 }
 
 /**
- * The rail's groups. A tool that no registered tool answers to (the pen before M06) shows
+ * The rail's groups. A tool that no registered tool answers to (the highlighter before M06b) shows
  * disabled, so the rail has the shape it will keep.
  */
 export const TOOL_GROUPS: readonly GroupSpec[] = [

@@ -134,9 +134,12 @@ export class RenderCore {
   setCamera(camera: Camera): void {
     if (this.#camera.isSame(camera)) return;
     this.#camera = camera;
-    // Background, content and overlay all depend on the view; ink is in screen space.
+    // Background, content and overlay all depend on the view.
     this.layers.invalidate('L0');
     this.layers.invalidate('L1');
+    // Wet ink is drawn from world coordinates through the camera, so while something is on it (a
+    // drawer is set) a camera change redraws it. An empty wet layer stays untouched.
+    if (this.layers.hasDrawer('L3')) this.layers.invalidate('L3');
     this.layers.invalidate('L4');
     this.layers.invalidate('L5');
     this.layers.invalidate('L6');

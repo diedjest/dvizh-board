@@ -10,6 +10,7 @@
  * scene index, the HUD) are null implementations; see `services.ts`.
  */
 import type { BoardId, Platform, BoardSession } from '@dvizh/platform';
+import { StrokeContent } from '@dvizh/render';
 import type { ItemId, PageRecord, SchemaRegistry } from '@dvizh/schema';
 import type { DocStore, PatchBatch } from '@dvizh/store';
 import { OpenBoard, type OpenBoardOptions } from './board';
@@ -17,6 +18,7 @@ import { CameraController } from './camera/controller';
 import { registerBuiltinCommands } from './commands/builtin';
 import { CommandRegistry } from './commands/registry';
 import type { CommandEngine, CommandId, EngineSnapshot } from './commands/types';
+import { InkSettingsStore } from './ink/settings';
 import { GestureRecognizer } from './input/gestures';
 import { attachInput, hostOrigin, type InputHost } from './input/dom';
 import { EventNormalizer, WHEEL_PAGE_PX } from './input/normalizer';
@@ -38,6 +40,7 @@ import { decodeSession, type PersistedSession } from './session/state';
 import { SessionStore } from './session/store';
 import { HandTool } from './tools/hand';
 import { ToolManager } from './tools/manager';
+import { PenTool } from './tools/pen';
 import { SelectTool } from './tools/select';
 import type { ToolContext } from './tools/tool';
 
@@ -93,6 +96,8 @@ export class BoardEngine implements CommandEngine {
   readonly tools: ToolManager;
   readonly camera: CameraController;
   readonly renderer: BoardRenderer;
+  /** The pen's settings: width, dash, smoothing, mouse thinning. Not document state. */
+  readonly ink: InkSettingsStore;
   readonly snap: SnapEngine;
   readonly cas: CasProvider;
   readonly scene: SceneQuery;
@@ -148,6 +153,7 @@ export class BoardEngine implements CommandEngine {
 
     this.camera = new CameraController(this.session);
     this.camera.bindPage(this.#pageId);
+    this.ink = new InkSettingsStore();
 
     this.commands = new CommandRegistry({
       engine: this,
@@ -158,6 +164,12 @@ export class BoardEngine implements CommandEngine {
     this.renderer = new BoardRenderer({
       camera: this.camera,
       drawOverlay: (dc) => this.tools.drawOverlay(dc),
+      content: new StrokeContent({
+        store: this.store,
+        pageId: () => this.#pageId,
+        theme: () => this.renderer.theme,
+        smoothing: () => this.ink.getState().smoothing,
+      }),
       onError: (error) => this.#onError(error, 'render'),
     });
 
@@ -171,6 +183,13 @@ export class BoardEngine implements CommandEngine {
       camera: this.camera,
       overlay: this.renderer.overlay,
       hud: this.hud,
+      ink: {
+        settings: this.ink,
+        wet: this.renderer.wet,
+        page: () => this.#pageId,
+        readOnly: () => this.board.view.readOnly,
+        theme: () => this.renderer.theme,
+      },
     };
     this.tools = new ToolManager({
       context,
@@ -179,6 +198,7 @@ export class BoardEngine implements CommandEngine {
     });
     this.tools.register('select', (ctx) => new SelectTool(ctx));
     this.tools.register('hand', (ctx) => new HandTool(ctx));
+    this.tools.register('pen', (ctx) => new PenTool(ctx));
     const wanted = this.session.getState().activeTool;
     this.tools.activate(this.tools.has(wanted) ? wanted : 'select');
 
@@ -218,6 +238,12 @@ export class BoardEngine implements CommandEngine {
     this.#unsubscribes.push(
       board.subscribe(() => this.#syncPage()),
       this.store.subscribe((batch) => this.#onBatch(batch)),
+      this.ink.subscribe((state, previous) => {
+        // Smoothing shapes every stroke's outline, so everything drawn is redrawn.
+        if (state.smoothing === previous.smoothing) return;
+        this.renderer.invalidateContent();
+        this.renderer.wet.invalidate();
+      }),
     );
   }
 
@@ -426,13 +452,17 @@ export class BoardEngine implements CommandEngine {
       this.camera.bindPage(next);
       this.#watchPage(next);
       this.renderer.setBackground(this.#pageBackground());
+      this.renderer.invalidateContent();
     } catch (error) {
       this.#onError(error, 'page');
     }
   }
 
-  /** A document change: forget selected items that no longer exist. */
+  /** A document change: repaint the content when an item changed, and forget vanished selections. */
   #onBatch(batch: PatchBatch): void {
+    if (batch.reset || batch.ids.some((id) => id.startsWith('item:'))) {
+      this.renderer.invalidateContent();
+    }
     const { selection, focusedPlaneId } = this.session.getState();
     if (selection.length === 0 && focusedPlaneId === null) return;
     if (!batch.reset && !batch.ops.some((op) => op.o === 'remove')) return;

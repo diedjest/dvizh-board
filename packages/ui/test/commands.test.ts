@@ -146,7 +146,13 @@ describe('the UI commands', () => {
       .filter((c) => c.hidden)
       .map((c) => c.id)
       .sort();
-    expect(hidden).toEqual(['edit.cancel', 'page.rename', 'page.select', 'palette.open']);
+    expect(hidden).toEqual([
+      'edit.cancel',
+      'page.rename',
+      'page.select',
+      'palette.open',
+      'pen.set',
+    ]);
   });
 
   it('opens and closes the palette with its shortcut command', async () => {
