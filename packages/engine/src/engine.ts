@@ -7,10 +7,11 @@
  *
  * Construction is asynchronous (`BoardEngine.open`) because loading a board is: the document must
  * be read before any of these parts can exist. Parts that do not exist yet (graph, snap, cas, the
- * scene index, the HUD) are null implementations; see `services.ts`.
+ * HUD) are null implementations; see `services.ts`. The item definitions and the scene index
+ * (spatial index and hit testing) are real.
  */
 import type { BoardId, Platform, BoardSession } from '@dvizh/platform';
-import { StrokeContent } from '@dvizh/render';
+import { SceneContent, SceneIndex, createItemDefs, type ItemDefRegistry } from '@dvizh/render';
 import type { ItemId, PageRecord, SchemaRegistry } from '@dvizh/schema';
 import type { DocStore, PatchBatch } from '@dvizh/store';
 import { OpenBoard, type OpenBoardOptions } from './board';
@@ -33,9 +34,9 @@ import {
   type EngineServices,
   type HudHandle,
   type MathGraph,
-  type SceneQuery,
   type SnapEngine,
 } from './services';
+import { ShapeSettingsStore } from './shapes/settings';
 import { SessionPersistence, type SessionPersistenceOptions } from './session/persist';
 import { decodeSession, type PersistedSession } from './session/state';
 import { SessionStore } from './session/store';
@@ -44,6 +45,7 @@ import { ToolManager } from './tools/manager';
 import { LaserTool } from './tools/laser';
 import { HighlighterTool, PenTool } from './tools/pen';
 import { SelectTool } from './tools/select';
+import { SHAPE_TOOLS, ShapeTool } from './tools/shape';
 import type { ToolContext } from './tools/tool';
 
 declare global {
@@ -56,6 +58,8 @@ declare global {
 /** The registries a board is opened with (section 18). More arrive with items and node kinds. */
 export interface Registries {
   readonly schema: SchemaRegistry;
+  /** How each item type is bounded, hit, drawn and snapped. Default: the built-in definitions. */
+  readonly items?: ItemDefRegistry;
 }
 
 export interface EngineDeps {
@@ -105,11 +109,16 @@ export class BoardEngine implements CommandEngine {
   readonly renderer: BoardRenderer;
   /** The pen's settings: width, dash, smoothing, mouse thinning. Not document state. */
   readonly ink: InkSettingsStore;
+  /** The style new shapes are created with. Not document state. */
+  readonly shapeSettings: ShapeSettingsStore;
   /** The flags this engine was opened with. */
   readonly features: EngineFeatures;
   readonly snap: SnapEngine;
   readonly cas: CasProvider;
-  readonly scene: SceneQuery;
+  /** Spatial index and hit testing over the document's items, kept in step with the store. */
+  readonly scene: SceneIndex;
+  /** The item definitions in use. */
+  readonly items: ItemDefRegistry;
   readonly hud: HudHandle;
 
   readonly platform: Platform;
@@ -151,8 +160,15 @@ export class BoardEngine implements CommandEngine {
     this.graph = services.graph;
     this.snap = services.snap;
     this.cas = services.cas;
-    this.scene = services.scene;
     this.hud = services.hud;
+    this.items = deps.registries.items ?? createItemDefs();
+    // Built before anything else subscribes to the store, so the index is up to date whenever a
+    // later listener asks it a question.
+    this.scene = new SceneIndex({
+      store: this.store,
+      registry: this.items,
+      onError: (error) => this.#onError(error, 'render'),
+    });
 
     // Session: restore what the last run saved, then follow the open board's page.
     this.session = new SessionStore();
@@ -163,6 +179,7 @@ export class BoardEngine implements CommandEngine {
     this.camera = new CameraController(this.session);
     this.camera.bindPage(this.#pageId);
     this.ink = new InkSettingsStore();
+    this.shapeSettings = new ShapeSettingsStore();
     this.features = Object.freeze({ ...DEFAULT_FEATURES, ...options.features });
 
     this.commands = new CommandRegistry({
@@ -174,8 +191,9 @@ export class BoardEngine implements CommandEngine {
     this.renderer = new BoardRenderer({
       camera: this.camera,
       drawOverlay: (dc) => this.tools.drawOverlay(dc),
-      content: new StrokeContent({
-        store: this.store,
+      content: new SceneContent({
+        scene: this.scene,
+        registry: this.items,
         pageId: () => this.#pageId,
         theme: () => this.renderer.theme,
         smoothing: () => this.ink.getState().smoothing,
@@ -202,6 +220,16 @@ export class BoardEngine implements CommandEngine {
         theme: () => this.renderer.theme,
         now: () => globalThis.performance.now(),
       },
+      shapes: {
+        settings: this.shapeSettings,
+        page: () => this.#pageId,
+        readOnly: () => this.board.view.readOnly,
+        draw: (item, dc) =>
+          this.items.draw(item, dc, {
+            theme: this.renderer.theme,
+            smoothing: this.ink.getState().smoothing,
+          }),
+      },
     };
     this.tools = new ToolManager({
       context,
@@ -213,6 +241,7 @@ export class BoardEngine implements CommandEngine {
     this.tools.register('pen', (ctx) => new PenTool(ctx));
     this.tools.register('highlighter', (ctx) => new HighlighterTool(ctx));
     this.tools.register('laser', (ctx) => new LaserTool(ctx));
+    for (const spec of SHAPE_TOOLS) this.tools.register(spec.id, (ctx) => new ShapeTool(ctx, spec));
     const wanted = this.session.getState().activeTool;
     this.tools.activate(this.tools.has(wanted) ? wanted : 'select');
 

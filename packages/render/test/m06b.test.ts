@@ -9,7 +9,8 @@ import {
 } from '@dvizh/schema';
 import { DocStore } from '@dvizh/store';
 import { describe, expect, it } from 'vitest';
-import { LayerManager, NORMAL_INK_COMPOSITING, StrokeContent } from '../src/index';
+import { LayerManager, NORMAL_INK_COMPOSITING } from '../src/index';
+import { StrokeContent } from './stroke-content';
 import { createFakeEnvironment, type FakeCanvas } from './fakes';
 
 const PAGE = deterministicId('page', 1) as PageId;

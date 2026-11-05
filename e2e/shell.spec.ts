@@ -233,13 +233,13 @@ test.describe('keyboard and labels', () => {
       expect(seen, expected).toContain(expected);
     }
     // A control that cannot act is not a tab stop.
-    expect(seen).not.toContain('tool-line');
+    expect(seen).not.toContain('tool-text');
   });
 
   test('controls that do nothing yet say so, and are not offered as working', async ({ page }) => {
     await openBoard(page);
     await expect(page.getByTestId('tool-pen')).toBeEnabled();
-    await expect(page.getByTestId('tool-line')).toBeDisabled();
+    await expect(page.getByTestId('tool-line')).toBeEnabled();
     await expect(page.getByTestId('tool-text')).toBeDisabled();
     await expect(page.getByTestId('tool-point')).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
@@ -389,10 +389,10 @@ test.describe('command palette', () => {
   }) => {
     await openBoard(page);
     await page.keyboard.press('Control+k');
-    await page.getByTestId('palette-input').fill('line');
-    const line = page.getByTestId('palette-option-tool.line');
-    await expect(line).toHaveAttribute('aria-disabled', 'true');
-    await expect(line).toContainText('Unavailable');
+    await page.getByTestId('palette-input').fill('text');
+    const text = page.getByTestId('palette-option-tool.text');
+    await expect(text).toHaveAttribute('aria-disabled', 'true');
+    await expect(text).toContainText('Unavailable');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
     await expect(page.getByTestId('tool-select')).toHaveAttribute('aria-pressed', 'true');

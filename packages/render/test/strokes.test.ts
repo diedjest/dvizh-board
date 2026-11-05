@@ -10,7 +10,8 @@ import {
 } from '@dvizh/schema';
 import { DocStore } from '@dvizh/store';
 import { describe, expect, it } from 'vitest';
-import { StrokeContent, strokeWorldBounds, type StrokeContentOptions } from '../src/index';
+import { strokeWorldBounds } from '../src/index';
+import { StrokeContent, type StrokeContentOptions } from './stroke-content';
 
 const PAGE = deterministicId('page', 1) as PageId;
 const OTHER_PAGE = deterministicId('page', 2) as PageId;

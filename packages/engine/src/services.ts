@@ -1,8 +1,8 @@
 /**
  * Service contracts the engine wires at the composition root, and their null implementations.
  *
- * `graph`, `snap` and `cas` are still stubs, and the scene index, the dynamic-input HUD and the
- * overlay hook arrive with later milestones. Until then the engine runs on these null objects.
+ * `graph`, `snap` and `cas` are still stubs, and the dynamic-input HUD and the overlay hook arrive
+ * with later milestones. Until then the engine runs on these null objects.
  * They are typed, so the code that uses them compiles against the real shape, and each one says so
  * (`implementation: 'null'`), so a test or a panel can tell. Each interface here is PROVISIONAL:
  * it is the smallest contract the skeleton needs, and the milestone that builds the real package
@@ -10,10 +10,10 @@
  *
  * Null implementations (PROGRESS.md lists the same set):
  * `NULL_MATH_GRAPH` (M13a), `NULL_SNAP_ENGINE` (M17a), `NULL_CAS_PROVIDER` (M24a),
- * `NULL_SCENE` (scene index, hit testing and bounds, M07a), `NULL_HUD` (dynamic input, M19a).
+ * `NULL_HUD` (dynamic input, M19a). The scene index (M07a) is real: the engine owns a `SceneIndex`
+ * from `@dvizh/render`.
  */
-import type { Rect, Vec2 } from '@dvizh/geom2d';
-import type { PageId } from '@dvizh/schema';
+import type { Vec2 } from '@dvizh/geom2d';
 
 export type Implementation = 'null' | 'real';
 
@@ -65,18 +65,6 @@ export const NULL_CAS_PROVIDER: CasProvider = Object.freeze({
   run: () => Promise.reject(new CasUnavailableError()),
 });
 
-/** Hit testing and bounds over the shown page. Placeholder for the scene index (`SceneIndex`). */
-export interface SceneQuery {
-  readonly implementation: Implementation;
-  /** The bounds of everything on `pageId`, or `null` for an empty page. */
-  contentBounds(pageId: PageId): Rect | null;
-}
-
-export const NULL_SCENE: SceneQuery = Object.freeze({
-  implementation: 'null',
-  contentBounds: () => null,
-});
-
 /** The dynamic input HUD (section 11.6). */
 export interface HudHandle {
   readonly implementation: Implementation;
@@ -94,7 +82,6 @@ export interface EngineServices {
   readonly graph: MathGraph;
   readonly snap: SnapEngine;
   readonly cas: CasProvider;
-  readonly scene: SceneQuery;
   readonly hud: HudHandle;
 }
 
@@ -103,7 +90,6 @@ export function nullServices(): EngineServices {
     graph: NULL_MATH_GRAPH,
     snap: NULL_SNAP_ENGINE,
     cas: NULL_CAS_PROVIDER,
-    scene: NULL_SCENE,
     hud: NULL_HUD,
   };
 }

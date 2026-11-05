@@ -12,7 +12,8 @@ import {
 import { DocStore } from '@dvizh/store';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { StrokeContent, strokeWorldBounds } from '../src/index';
+import { strokeWorldBounds } from '../src/index';
+import { StrokeContent } from './stroke-content';
 
 /** QA adversarial tests for M06a: the L1 stroke drawing and the culling bounds. */
 

@@ -1,11 +1,13 @@
 /**
  * Command contracts (ARCHITECTURE.md section 11.4).
  */
+import type { SceneIndex } from '@dvizh/render';
 import type { PageId } from '@dvizh/schema';
 import type { DocStore } from '@dvizh/store';
 import type { CameraController } from '../camera/controller';
 import type { InkSettingsStore } from '../ink/settings';
-import type { CasProvider, MathGraph, SceneQuery, SnapEngine } from '../services';
+import type { CasProvider, MathGraph, SnapEngine } from '../services';
+import type { ShapeSettingsStore } from '../shapes/settings';
 import type { SessionState, ToolId } from '../session/state';
 import type { SessionStore } from '../session/store';
 import type { ToolManager } from '../tools/manager';
@@ -42,11 +44,14 @@ export interface CommandEngine {
   readonly camera: CameraController;
   /** The pen's settings (not document state). */
   readonly ink: InkSettingsStore;
+  /** The style new shapes are created with (not document state). */
+  readonly shapeSettings: ShapeSettingsStore;
   readonly tools: ToolManager;
   readonly graph: MathGraph;
   readonly snap: SnapEngine;
   readonly cas: CasProvider;
-  readonly scene: SceneQuery;
+  /** The spatial index and hit tester over the document's items. */
+  readonly scene: SceneIndex;
   /** Esc: cancels a gesture or the active tool state, else leaves plane focus. */
   cancelInteraction(): boolean;
   /** Runs another command by id, as the UI would. */

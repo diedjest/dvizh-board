@@ -1,11 +1,13 @@
 /**
  * @dvizh/render: Backends, camera math, layers, tiles, item drawers, ItemDef registry.
  *
- * So far: the render foundation (M04a), page backgrounds with theme resolution (M04b), and
- * `StrokeContent`, the minimal stroke drawing for L1 until the `ItemDef` registry (M06a). `Camera`, the on-demand `FrameScheduler`, the `LayerManager`
- * for L0 to L6, `Canvas2DBackend`, device-pixel-ratio handling, `StaticLayer` with a direct culled
- * implementation, and `RenderCore` which wires them to a container. Tiles, item drawers and the
- * `ItemDef` registry arrive in later milestones.
+ * So far: the render foundation (M04a), page backgrounds with theme resolution (M04b), and the
+ * item system (M07a): the `ItemDef` registry with the stroke and shape definitions, `SceneIndex`
+ * (an rbush of item bounds per page, with top-down hit testing in screen-pixel tolerance) and
+ * `SceneContent`, which draws the shown page on L1 through the registry. `Camera`, the on-demand
+ * `FrameScheduler`, the `LayerManager` for L0 to L6, `Canvas2DBackend`, device-pixel-ratio
+ * handling, `StaticLayer` with a direct culled implementation, and `RenderCore` which wires them
+ * to a container. Tiles arrive in a later milestone.
  */
 export { drawBackground, paintPattern } from './background';
 export type { BackgroundPaint } from './background';
@@ -61,8 +63,33 @@ export type {
   StaticDrawable,
   StaticLayer,
 } from './static-layer';
-export { StrokeContent, strokeWorldBounds } from './strokes';
-export type { StrokeContentOptions } from './strokes';
+export { createItemDefs } from './builtin-items';
+export { DuplicateItemDefError, ItemDefRegistry } from './item-def';
+export type { ItemCtx, ItemDef, RenderContext } from './item-def';
+export { HIT_TOLERANCE_PX, SceneIndex } from './scene-index';
+export type { HitOptions, SceneIndexOptions } from './scene-index';
+export { SceneContent } from './scene-content';
+export type { SceneContentOptions } from './scene-content';
+export { strokeDef, strokeWorldBounds } from './stroke-def';
+export { BOUNDS_SLACK, hatchLineWidth, isFilled, shapeDef } from './shape-def';
+export {
+  FLATTEN_ERROR,
+  HATCH_SPACING,
+  HEAD_MIN,
+  HEAD_PER_WIDTH,
+  ROUND_RECT_RATIO,
+  isFillable,
+  isLineKind,
+  isPointKind,
+  lineGeometry,
+  outlinePolygon,
+  polygonVertices,
+  regularPolygonVertices,
+  roundRectRadius,
+} from './shape-geometry';
+export type { ArrowHead, LineGeometry, ShapeKind, ShapeProps } from './shape-geometry';
+export { hatchSegments } from './hatch';
+export type { HatchDirection } from './hatch';
 export {
   MAX_CANVAS_PIXELS,
   MAX_CANVAS_SIDE,

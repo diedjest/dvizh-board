@@ -40,9 +40,12 @@ describe('BoardEngine: the facade of section 8.1', () => {
     ]) {
       expect(part).toBeDefined();
     }
-    expect(
-      nullServiceNames({ graph: e.graph, snap: e.snap, cas: e.cas, scene: e.scene, hud: e.hud }),
-    ).toEqual(['graph', 'snap', 'cas', 'scene', 'hud']);
+    expect(nullServiceNames({ graph: e.graph, snap: e.snap, cas: e.cas, hud: e.hud })).toEqual([
+      'graph',
+      'snap',
+      'cas',
+      'hud',
+    ]);
     expect(e.graph.implementation).toBe('null');
     expect(e.snap.query({ x: 1, y: 2 })).toBeNull();
     expect(e.cas.available).toBe(false);
@@ -60,7 +63,7 @@ describe('BoardEngine: the facade of section 8.1', () => {
     const e = rig.engine;
     expect(e.graph).toBe(graph);
     expect(
-      nullServiceNames({ graph: e.graph, snap: e.snap, cas: e.cas, scene: e.scene, hud: e.hud }),
+      nullServiceNames({ graph: e.graph, snap: e.snap, cas: e.cas, hud: e.hud }),
     ).not.toContain('graph');
     await e.dispose();
   });
@@ -69,7 +72,23 @@ describe('BoardEngine: the facade of section 8.1', () => {
     const rig = await openEngine();
     const e = rig.engine;
     expect(e.tools.activeId).toBe('select');
-    expect(e.tools.ids).toEqual(['select', 'hand', 'pen', 'highlighter', 'laser']);
+    expect(e.tools.ids).toEqual([
+      'select',
+      'hand',
+      'pen',
+      'highlighter',
+      'laser',
+      'line',
+      'arrow',
+      'doubleArrow',
+      'rect',
+      'roundRect',
+      'ellipse',
+      'triangle',
+      'rightTriangle',
+      'polygon',
+      'polyline',
+    ]);
     expect(e.camera.pageId).toBe(e.board.view.currentPageId);
     expect(e.camera.camera.zoom).toBe(1);
     expect(e.session.getState().currentPageId).toBe(e.board.view.currentPageId);

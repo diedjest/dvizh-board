@@ -118,8 +118,32 @@ const GLYPHS = {
       <circle cx="18.5" cy="5.5" r="1.3" />
     </>
   ),
+  arrow: (
+    <>
+      <path d="M5 19L18 6" />
+      <path d="M11 6h7v7" />
+    </>
+  ),
+  doubleArrow: (
+    <>
+      <path d="M6 18L18 6" />
+      <path d="M11 6h7v7" />
+      <path d="M13 18H6v-7" />
+    </>
+  ),
   rect: <rect x="4" y="6.5" width="16" height="11" rx="1.5" />,
+  roundRect: <rect x="4" y="6.5" width="16" height="11" rx="5" />,
   ellipse: <ellipse cx="12" cy="12" rx="8" ry="6" />,
+  triangle: <path d="M12 5L20 18H4z" />,
+  rightTriangle: <path d="M5 5v14h14z" />,
+  polygon: <path d="M12 4l7.6 5.5-2.9 9H7.3l-2.9-9z" />,
+  polyline: (
+    <>
+      <path d="M4 17l5-8 5 5 6-8" />
+      <circle cx="4" cy="17" r="1.2" />
+      <circle cx="20" cy="6" r="1.2" />
+    </>
+  ),
   text: <path d="M5 6.5V5h14v1.5M12 5v14M9 19h6" />,
   formula: <path d="M17.5 5.5H7l5.5 6.5L7 18.5h10.5" />,
   point: (

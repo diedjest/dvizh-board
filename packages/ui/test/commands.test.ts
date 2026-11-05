@@ -152,6 +152,7 @@ describe('the UI commands', () => {
       'page.select',
       'palette.open',
       'pen.set',
+      'shape.set',
     ]);
   });
 

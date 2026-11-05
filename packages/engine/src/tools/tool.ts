@@ -10,7 +10,8 @@
  * active state" holds for a tool whose author forgot to write `onCancel`.
  */
 import type { DrawContext } from '@dvizh/draw';
-import type { PageId, Theme } from '@dvizh/schema';
+import type { SceneIndex } from '@dvizh/render';
+import type { PageId, ShapeItem, Theme } from '@dvizh/schema';
 import type { DocStore } from '@dvizh/store';
 import type { CameraController } from '../camera/controller';
 import type { InkSettingsStore } from '../ink/settings';
@@ -18,7 +19,8 @@ import type { WetInk } from '../ink/wet';
 import type { BoardKeyEvent, BoardPointerEvent } from '../input/types';
 import type { SessionStore } from '../session/store';
 import type { ToolId } from '../session/state';
-import type { HudHandle, MathGraph, OverlayHandle, SceneQuery, SnapEngine } from '../services';
+import type { HudHandle, MathGraph, OverlayHandle, SnapEngine } from '../services';
+import type { ShapeSettingsStore } from '../shapes/settings';
 
 export type { ToolId };
 
@@ -46,18 +48,30 @@ export interface InkContext {
   readonly now: () => number;
 }
 
+/** What the shape tools need beyond the store: the style to create with, the page, drawing. */
+export interface ShapeContext {
+  readonly settings: ShapeSettingsStore;
+  /** The page shapes are added to, or null when the board has none. */
+  readonly page: () => PageId | null;
+  /** The board cannot be edited (it was made by a newer version). */
+  readonly readOnly: () => boolean;
+  /** Draws a shape in world coordinates through its `ItemDef` (for the preview on the overlay). */
+  readonly draw: (item: ShapeItem, dc: DrawContext) => void;
+}
+
 /** What a tool may use. Tools get everything through this, never through globals. */
 export interface ToolContext {
   readonly store: DocStore;
   readonly graph: MathGraph;
   readonly session: SessionStore;
   readonly snap: SnapEngine;
-  readonly scene: SceneQuery;
+  readonly scene: SceneIndex;
   readonly commands: ToolCommands;
   readonly camera: CameraController;
   readonly overlay: OverlayHandle;
   readonly hud: HudHandle;
   readonly ink: InkContext;
+  readonly shapes: ShapeContext;
 }
 
 /** The name of a tool's own idle state. */
