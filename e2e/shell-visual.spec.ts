@@ -35,7 +35,7 @@ async function openBoard(page: Page): Promise<void> {
   await expect(page.getByTestId('save-status')).toHaveAttribute('data-state', 'saved');
 }
 
-const SHOT = { animations: 'disabled', caret: 'hide', maxDiffPixelRatio: 0.002 } as const;
+const SHOT = { animations: 'disabled', caret: 'hide', threshold: 0.02, maxDiffPixels: 0 } as const;
 
 for (const theme of THEMES) {
   for (const { width, height } of SIZES) {
@@ -109,3 +109,77 @@ test.describe('touch mode', () => {
     await expect(page).toHaveScreenshot('board-touch-light-1280x800.png', SHOT);
   });
 });
+
+/**
+ * QA: the baselines above must be able to fail. Each case changes one design token by an amount a
+ * careless edit could produce (4 px of layout, 8 levels of one chrome color), and the board
+ * screen must then differ from its baseline, at the same tolerance as the real tests above.
+ * `.not.toHaveScreenshot` passes only when the comparison reports a difference. The tolerance
+ * itself is part of what is tested: Playwright's default (a per-pixel threshold of 0.2 and a
+ * ratio of 0.2 % of the pixels) lets every case below through.
+ */
+const MUTATIONS: readonly { name: string; css: string }[] = [
+  { name: 'spacing step +1 px', css: ':root{--dz-sp-3:9px}' },
+  { name: 'radius of controls 0', css: ':root{--dz-radius-md:0px}' },
+  { name: 'text size 14 px', css: ':root{--dz-fs-md:14px}' },
+  { name: 'icon size 20 px', css: ':root{--dz-icon:20px}' },
+  { name: 'control size 36 px', css: ':root{--dz-control:36px}' },
+  { name: 'rail 4 px wider', css: ':root{--dz-rail-w:52px}' },
+  { name: 'top bar 4 px taller', css: ':root{--dz-topbar-h:48px}' },
+  { name: 'status bar 4 px taller', css: ':root{--dz-statusbar-h:36px}' },
+  { name: 'UI font', css: ':root{--dz-font-ui:monospace}' },
+];
+/** Chrome colors that show on the board screen at rest. */
+const COLOR_TOKENS = [
+  '--dz-bg-chrome',
+  '--dz-bg-raised',
+  '--dz-bg-app',
+  '--dz-border',
+  '--dz-text',
+  '--dz-text-muted',
+  '--dz-accent-soft',
+  '--dz-accent-on-soft',
+  '--dz-success',
+] as const;
+for (const theme of THEMES) {
+  test.describe(`sensitivity ${theme} 1280x800`, () => {
+    test.use({ viewport: { width: 1280, height: 800 }, colorScheme: theme });
+    for (const { name, css } of MUTATIONS) {
+      test(`the board screen differs from its baseline when: ${name}`, async ({ page }) => {
+        await openBoard(page);
+        await page.addStyleTag({ content: css });
+        await settle(page);
+        await parkPointer(page);
+        await expect(page).not.toHaveScreenshot(`board-${theme}-1280x800.png`, {
+          ...SHOT,
+          timeout: 2000,
+        });
+      });
+    }
+
+    for (const token of COLOR_TOKENS) {
+      test(`the board screen differs from its baseline when ${token} moves 8 levels`, async ({
+        page,
+      }) => {
+        await openBoard(page);
+        await page.evaluate((name) => {
+          const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+          const channels = [1, 3, 5].map((at) => parseInt(value.slice(at, at + 2), 16));
+          // Toward the middle of the range, so the change never clips.
+          const step = channels.reduce((sum, c) => sum + c, 0) / 3 > 127 ? -8 : 8;
+          const moved = channels.map((c) => Math.min(255, Math.max(0, c + step)));
+          const hex = moved.map((c) => c.toString(16).padStart(2, '0')).join('');
+          const style = document.createElement('style');
+          style.textContent = `:root[data-theme][data-theme]{${name}:#${hex}}`;
+          document.head.append(style);
+        }, token);
+        await settle(page);
+        await parkPointer(page);
+        await expect(page).not.toHaveScreenshot(`board-${theme}-1280x800.png`, {
+          ...SHOT,
+          timeout: 2000,
+        });
+      });
+    }
+  });
+}
