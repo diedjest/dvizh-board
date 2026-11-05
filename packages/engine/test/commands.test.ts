@@ -52,11 +52,36 @@ describe('CommandRegistry: registering and running', () => {
     registry.register(cmd('edit.undo', { when: (s) => s.canUndo }));
     registry.register(cmd('custom', { shortcut: ['Ctrl+Alt+Q'] }));
     expect(registry.list()).toEqual([
-      { id: 'edit.undo', labelKey: 'command.edit.undo', shortcuts: ['Ctrl+z'], enabled: false },
-      { id: 'custom', labelKey: 'command.custom', shortcuts: ['Ctrl+Alt+q'], enabled: true },
+      {
+        id: 'edit.undo',
+        labelKey: 'command.edit.undo',
+        shortcuts: ['Ctrl+z'],
+        enabled: false,
+        hidden: false,
+      },
+      {
+        id: 'custom',
+        labelKey: 'command.custom',
+        shortcuts: ['Ctrl+Alt+q'],
+        enabled: true,
+        hidden: false,
+      },
     ]);
     expect(registry.has('edit.undo')).toBe(true);
     expect(registry.has('nope')).toBe(false);
+  });
+
+  it('marks a hidden command so the palette can leave it out, and still runs it', async () => {
+    const { registry } = rig();
+    const run = vi.fn();
+    registry.register(cmd('secret', { hidden: true, run }));
+    registry.register(cmd('plain'));
+    expect(registry.list().map((c) => [c.id, c.hidden])).toEqual([
+      ['secret', true],
+      ['plain', false],
+    ]);
+    await expect(registry.execute('secret')).resolves.toBe('ran');
+    expect(run).toHaveBeenCalledTimes(1);
   });
 
   it('rejects a duplicate id and a bad shortcut, registering nothing', () => {

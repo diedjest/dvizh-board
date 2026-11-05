@@ -60,6 +60,11 @@ export interface Command<A = void> {
   readonly when?: (s: EngineSnapshot) => boolean;
   /** Holding the shortcut repeats the command (zoom, undo). Default false. */
   readonly repeatable?: boolean;
+  /**
+   * Keep the command out of the palette and menus: it needs arguments no palette can supply
+   * (`page.select`), or it is the palette itself. Shortcuts and `dispatch` still reach it.
+   */
+  readonly hidden?: boolean;
   run(engine: CommandEngine, args: A): void | Promise<void>;
 }
 
@@ -73,4 +78,6 @@ export interface CommandInfo {
   /** Canonical chord text of every binding, in order. */
   readonly shortcuts: readonly string[];
   readonly enabled: boolean;
+  /** The command is not offered in the palette or menus (see `Command.hidden`). */
+  readonly hidden: boolean;
 }

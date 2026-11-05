@@ -84,6 +84,7 @@ export function registerBuiltinCommands(registry: CommandRegistry): void {
   registry.register({
     id: 'edit.cancel',
     labelKey: 'command.edit.cancel',
+    hidden: true,
     run: (engine) => {
       engine.cancelInteraction();
     },
