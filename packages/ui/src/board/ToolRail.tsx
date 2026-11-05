@@ -20,8 +20,7 @@ interface GroupSpec {
 }
 
 /**
- * The rail's groups. A tool that no registered tool answers to (the eraser, the shapes before their
- * milestones) shows disabled, so the rail has the shape it will keep.
+ * The rail's groups. A tool that no registered tool answers to (the eraser, text, formula, point) shows disabled, so the rail has the shape it will keep.
  */
 export const TOOL_GROUPS: readonly GroupSpec[] = [
   {
@@ -47,8 +46,15 @@ export const TOOL_GROUPS: readonly GroupSpec[] = [
     labelKey: 'rail.group.shapes',
     tools: [
       { id: 'line', icon: 'line', labelKey: 'command.tool.line' },
+      { id: 'arrow', icon: 'arrow', labelKey: 'command.tool.arrow' },
+      { id: 'doubleArrow', icon: 'doubleArrow', labelKey: 'command.tool.doubleArrow' },
       { id: 'rect', icon: 'rect', labelKey: 'command.tool.rect' },
+      { id: 'roundRect', icon: 'roundRect', labelKey: 'command.tool.roundRect' },
       { id: 'ellipse', icon: 'ellipse', labelKey: 'command.tool.ellipse' },
+      { id: 'triangle', icon: 'triangle', labelKey: 'command.tool.triangle' },
+      { id: 'rightTriangle', icon: 'rightTriangle', labelKey: 'command.tool.rightTriangle' },
+      { id: 'polygon', icon: 'polygon', labelKey: 'command.tool.polygon' },
+      { id: 'polyline', icon: 'polyline', labelKey: 'command.tool.polyline' },
     ],
   },
   {

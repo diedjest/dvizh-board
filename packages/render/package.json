@@ -9,13 +9,18 @@
   },
   "types": "./src/index.ts",
   "dependencies": {
-    "@dvizh/schema": "workspace:*",
-    "@dvizh/store": "workspace:*",
-    "@dvizh/graph": "workspace:*",
+    "@dvizh/draw": "workspace:*",
     "@dvizh/geom2d": "workspace:*",
     "@dvizh/geom3d": "workspace:*",
-    "@dvizh/draw": "workspace:*",
+    "@dvizh/graph": "workspace:*",
     "@dvizh/ink": "workspace:*",
-    "@dvizh/tex": "workspace:*"
+    "@dvizh/schema": "workspace:*",
+    "@dvizh/store": "workspace:*",
+    "@dvizh/tex": "workspace:*",
+    "rbush": "^4.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/rbush": "^4.0.0"
   }
 }

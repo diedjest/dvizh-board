@@ -10,6 +10,8 @@
  */
 import type { Rect } from '@dvizh/geom2d';
 import type { PenSettings } from '../ink/settings';
+import type { ShapeSettingsChange } from '../shapes/settings';
+import { SHAPE_TOOLS } from '../tools/shape';
 import type { CommandRegistry } from './registry';
 
 /** Tools that Appendix C binds to a key, and the label of each. */
@@ -20,9 +22,7 @@ const TOOL_COMMANDS: readonly (readonly [tool: string, labelKey: string])[] = [
   ['highlighter', 'command.tool.highlighter'],
   ['laser', 'command.tool.laser'],
   ['eraser', 'command.tool.eraser'],
-  ['line', 'command.tool.line'],
-  ['rect', 'command.tool.rect'],
-  ['ellipse', 'command.tool.ellipse'],
+  ...SHAPE_TOOLS.map((tool): readonly [string, string] => [tool.id, `command.tool.${tool.id}`]),
   ['text', 'command.tool.text'],
   ['formula', 'command.tool.formula'],
   ['point', 'command.tool.point'],
@@ -50,9 +50,20 @@ function penSetArgs(args: unknown): PenSetArgs {
   return args as PenSetArgs;
 }
 
+/** Arguments of `shape.set`: the style new shapes are created with. */
+export type ShapeSetArgs = ShapeSettingsChange;
+
+function shapeSetArgs(args: unknown): ShapeSetArgs {
+  if (typeof args !== 'object' || args === null || Array.isArray(args)) {
+    throw new TypeError('shape.set needs an object of shape settings');
+  }
+  return args as ShapeSetArgs;
+}
+
 export const BUILTIN_COMMAND_LABEL_KEYS: readonly string[] = [
   ...TOOL_COMMANDS.map(([, key]) => key),
   'command.pen.set',
+  'command.shape.set',
   'command.edit.undo',
   'command.edit.redo',
   'command.edit.cancel',
@@ -145,6 +156,16 @@ export function registerBuiltinCommands(registry: CommandRegistry): void {
     hidden: true,
     run: (engine, args) => {
       engine.ink.set(penSetArgs(args));
+    },
+  });
+
+  registry.register<ShapeSetArgs>({
+    id: 'shape.set',
+    labelKey: 'command.shape.set',
+    // Like `pen.set`, it needs settings no palette row can supply.
+    hidden: true,
+    run: (engine, args) => {
+      engine.shapeSettings.set(shapeSetArgs(args));
     },
   });
 

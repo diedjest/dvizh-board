@@ -41,7 +41,6 @@ export {
   NULL_CAS_PROVIDER,
   NULL_HUD,
   NULL_MATH_GRAPH,
-  NULL_SCENE,
   NULL_SNAP_ENGINE,
   nullServiceNames,
   nullServices,
@@ -53,7 +52,6 @@ export type {
   Implementation,
   MathGraph,
   OverlayHandle,
-  SceneQuery,
   SnapEngine,
   SnapResult,
 } from './services';
@@ -133,7 +131,7 @@ export { HandPanning, HandTool } from './tools/hand';
 export { SelectTool } from './tools/select';
 
 export { BUILTIN_COMMAND_LABEL_KEYS, registerBuiltinCommands } from './commands/builtin';
-export type { PenSetArgs, ZoomFitArgs } from './commands/builtin';
+export type { PenSetArgs, ShapeSetArgs, ZoomFitArgs } from './commands/builtin';
 
 export { DEFAULT_PEN_SETTINGS, InkSettingsStore, decodePenSettings } from './ink/settings';
 export type { PenSettings, PenSettingsListener } from './ink/settings';
@@ -170,6 +168,37 @@ export {
 } from './tools/laser';
 export { LASER_FADE_MS, LASER_MAX_POINTS, LaserTrail, laserAlpha } from './ink/laser-trail';
 export type { LaserPoint, LaserSegment, LaserTrailOptions } from './ink/laser-trail';
+// --- Items and shapes (M07a) ---
+export {
+  DEFAULT_POLYGON_SIDES,
+  MAX_POLYGON_SIDES,
+  MIN_POLYGON_SIDES,
+  ShapeSettingsStore,
+  defaultShapeSettings,
+} from './shapes/settings';
+export type { ShapeSettings, ShapeSettingsChange, ShapeSettingsListener } from './shapes/settings';
+export {
+  ANGLE_STEP,
+  constrainAngle,
+  constrainPoint,
+  dragGeometry,
+  isBigEnough,
+  polylineGeometry,
+} from './shapes/geometry';
+export type { ShapeGeometry } from './shapes/geometry';
+export { shapeRecord } from './shapes/records';
+export type { ShapeRecordInput } from './shapes/records';
+export {
+  MIN_SHAPE_PX,
+  POLYLINE_CLOSE_PX,
+  PolylineChaining,
+  SHAPE_ADD_LABEL,
+  SHAPE_TOOLS,
+  ShapeDragging,
+  ShapeTool,
+} from './tools/shape';
+export type { ShapeToolSpec } from './tools/shape';
+export type { ShapeContext } from './tools/tool';
 export { strokeRecords, topIndexes } from './ink/records';
 export type { StrokeRecordInput } from './ink/records';
 export { WET_STATS_WINDOW, WetInk } from './ink/wet';
