@@ -69,7 +69,7 @@ describe('BoardEngine: the facade of section 8.1', () => {
     const rig = await openEngine();
     const e = rig.engine;
     expect(e.tools.activeId).toBe('select');
-    expect(e.tools.ids).toEqual(['select', 'hand']);
+    expect(e.tools.ids).toEqual(['select', 'hand', 'pen']);
     expect(e.camera.pageId).toBe(e.board.view.currentPageId);
     expect(e.camera.camera.zoom).toBe(1);
     expect(e.session.getState().currentPageId).toBe(e.board.view.currentPageId);
@@ -244,16 +244,18 @@ describe('BoardEngine: commands', () => {
   it('a tool command applies only once that tool exists', async () => {
     const rig = await openEngine();
     const e = rig.engine;
-    expect(e.commands.canRun('tool.pen')).toBe(false);
-    await e.dispatch('tool.pen');
+    // The pen exists from M06a, so the formula tool (not built yet) stands for "no such tool".
+    expect(e.commands.canRun('tool.pen')).toBe(true);
+    expect(e.commands.canRun('tool.formula')).toBe(false);
+    await e.dispatch('tool.formula');
     expect(e.tools.activeId).toBe('select');
-    expect(e.input.keyDown(key('down', 'p'))).toBe(false);
+    expect(e.input.keyDown(key('down', 'f'))).toBe(false);
     expect(e.tools.activeId).toBe('select');
 
-    e.tools.register('pen', recordingTool(newLog(), 'pen'));
-    expect(e.commands.canRun('tool.pen')).toBe(true);
-    expect(e.input.keyDown(key('down', 'p'))).toBe(true);
-    expect(e.tools.activeId).toBe('pen');
+    e.tools.register('formula', recordingTool(newLog(), 'formula'));
+    expect(e.commands.canRun('tool.formula')).toBe(true);
+    expect(e.input.keyDown(key('down', 'f'))).toBe(true);
+    expect(e.tools.activeId).toBe('formula');
     await e.dispose();
   });
 });

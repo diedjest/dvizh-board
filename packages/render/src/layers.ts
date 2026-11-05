@@ -159,6 +159,11 @@ export class LayerManager {
     this.invalidate(layer === 'L2' ? 'L1' : layer);
   }
 
+  /** True when `layer` has a drawer set. */
+  hasDrawer(layer: CanvasDrawerLayer): boolean {
+    return this.#drawers[layer] !== undefined;
+  }
+
   setHostSync(layer: HostLayer, sync: HostSync | null): void {
     if (sync === null) delete this.#hostSyncs[layer];
     else this.#hostSyncs[layer] = sync;

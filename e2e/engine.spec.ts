@@ -145,9 +145,13 @@ test.describe('the board engine in a browser', () => {
     await expect.poll(() => activeTool(page)).toBe('hand');
     await page.keyboard.press('v');
     await expect.poll(() => activeTool(page)).toBe('select');
-    // `P` has no tool yet: it must change nothing.
-    await page.keyboard.press('p');
+    // A key with no tool must change nothing; `P` is the pen now.
+    await page.keyboard.press('q');
     expect(await activeTool(page)).toBe('select');
+    await page.keyboard.press('p');
+    await expect.poll(() => activeTool(page)).toBe('pen');
+    await page.keyboard.press('v');
+    await expect.poll(() => activeTool(page)).toBe('select');
 
     await page.keyboard.press('Control+=');
     await expect.poll(async () => (await camera(page)).zoom).toBeCloseTo(1.25, 6);

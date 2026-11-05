@@ -6,6 +6,7 @@
  * The store therefore remembers the whole object it loaded and writes it back with only its own
  * keys replaced (`theme`, `touch`, `ui`). Saves are debounced and never overlap.
  */
+import type { PenSettings } from '@dvizh/engine';
 import type { SettingsPort } from '@dvizh/platform';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { decodeLayout, layoutOf, type UiLayout } from './ui-store';
@@ -47,6 +48,7 @@ export class PrefsStore {
   #raw: Record<string, unknown> = {};
   #layout: UiLayout | null = null;
   #layoutLoaded: Partial<UiLayout> = {};
+  #pen: PenSettings | null = null;
   #timer: ReturnType<typeof setTimeout> | null = null;
   #dirty = false;
   #saving: Promise<void> = Promise.resolve();
@@ -92,6 +94,21 @@ export class PrefsStore {
       ...(theme === undefined ? {} : { theme }),
       ...(touch === undefined ? {} : { touch }),
     });
+  }
+
+  /**
+   * The saved pen settings exactly as stored (unvalidated: the engine's `decodePenSettings` reads
+   * them), or `undefined` when none are saved. The pen is not part of `PrefsState`, so nothing
+   * re-renders when it changes.
+   */
+  get savedPen(): unknown {
+    return this.#raw['pen'];
+  }
+
+  /** Records the pen settings to save (the engine's pen settings changed). */
+  setPen(pen: PenSettings): void {
+    this.#pen = pen;
+    this.#schedule();
   }
 
   setTheme(theme: ThemePreference): void {
@@ -157,6 +174,7 @@ export class PrefsStore {
     const { theme, touch } = this.getState();
     const next: Record<string, unknown> = { ...this.#raw, theme, touch };
     if (this.#layout !== null) next['ui'] = this.#layout;
+    if (this.#pen !== null) next['pen'] = this.#pen;
     try {
       await settings.save(next);
       this.#raw = next;

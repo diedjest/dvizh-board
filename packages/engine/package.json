@@ -25,6 +25,7 @@
     "@dvizh/store": "workspace:*",
     "@dvizh/tex": "workspace:*",
     "@dvizh/units": "workspace:*",
+    "fractional-indexing": "^4.0.0",
     "zustand": "^5.0.16"
   }
 }

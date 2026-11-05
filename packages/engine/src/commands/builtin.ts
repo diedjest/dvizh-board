@@ -9,6 +9,7 @@
  * already in `DEFAULT_SHORTCUTS`.
  */
 import type { Rect } from '@dvizh/geom2d';
+import type { PenSettings } from '../ink/settings';
 import type { CommandRegistry } from './registry';
 
 /** Tools that Appendix C binds to a key, and the label of each. */
@@ -38,8 +39,19 @@ function zoomFitBounds(args: unknown): Rect | null | undefined {
   return typeof bounds === 'object' ? (bounds as Rect) : null;
 }
 
+/** Arguments of `pen.set`: the pen settings to change. */
+export type PenSetArgs = Partial<PenSettings>;
+
+function penSetArgs(args: unknown): PenSetArgs {
+  if (typeof args !== 'object' || args === null || Array.isArray(args)) {
+    throw new TypeError('pen.set needs an object of pen settings');
+  }
+  return args as PenSetArgs;
+}
+
 export const BUILTIN_COMMAND_LABEL_KEYS: readonly string[] = [
   ...TOOL_COMMANDS.map(([, key]) => key),
+  'command.pen.set',
   'command.edit.undo',
   'command.edit.redo',
   'command.edit.cancel',
@@ -122,6 +134,16 @@ export function registerBuiltinCommands(registry: CommandRegistry): void {
     repeatable: true,
     run: (engine) => {
       engine.camera.zoomOut();
+    },
+  });
+
+  registry.register<PenSetArgs>({
+    id: 'pen.set',
+    labelKey: 'command.pen.set',
+    // It needs settings no palette row can supply; the ink options bar sends them.
+    hidden: true,
+    run: (engine, args) => {
+      engine.ink.set(penSetArgs(args));
     },
   });
 

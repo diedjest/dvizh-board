@@ -137,6 +137,20 @@
   color: var(--dz-text-subtle);
 }
 
+.dz-select {
+  min-height: var(--dz-control);
+  padding: 0 var(--dz-sp-3);
+  color: var(--dz-text);
+  background: var(--dz-bg-raised);
+  border: 1px solid var(--dz-border-strong);
+  border-radius: var(--dz-radius-md);
+}
+
+.dz-select:focus-visible {
+  outline-offset: 0;
+  border-color: var(--dz-focus);
+}
+
 .dz-field {
   display: flex;
   flex-direction: column;

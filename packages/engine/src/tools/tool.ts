@@ -10,8 +10,11 @@
  * active state" holds for a tool whose author forgot to write `onCancel`.
  */
 import type { DrawContext } from '@dvizh/draw';
+import type { PageId, Theme } from '@dvizh/schema';
 import type { DocStore } from '@dvizh/store';
 import type { CameraController } from '../camera/controller';
+import type { InkSettingsStore } from '../ink/settings';
+import type { WetInk } from '../ink/wet';
 import type { BoardKeyEvent, BoardPointerEvent } from '../input/types';
 import type { SessionStore } from '../session/store';
 import type { ToolId } from '../session/state';
@@ -29,6 +32,18 @@ export interface ToolCommands {
   canRun(id: string): boolean;
 }
 
+/** What the ink tools need beyond the store: the pen's settings, the wet layer, the page. */
+export interface InkContext {
+  readonly settings: InkSettingsStore;
+  readonly wet: WetInk;
+  /** The page strokes are added to, or null when the board has none. */
+  readonly page: () => PageId | null;
+  /** The board cannot be edited (it was made by a newer version). */
+  readonly readOnly: () => boolean;
+  /** The theme of the shown page, for resolving color tokens on the wet layer. */
+  readonly theme: () => Theme;
+}
+
 /** What a tool may use. Tools get everything through this, never through globals. */
 export interface ToolContext {
   readonly store: DocStore;
@@ -40,6 +55,7 @@ export interface ToolContext {
   readonly camera: CameraController;
   readonly overlay: OverlayHandle;
   readonly hud: HudHandle;
+  readonly ink: InkContext;
 }
 
 /** The name of a tool's own idle state. */

@@ -9,7 +9,8 @@
   },
   "types": "./src/index.ts",
   "dependencies": {
+    "@dvizh/draw": "workspace:*",
     "@dvizh/geom2d": "workspace:*",
-    "@dvizh/draw": "workspace:*"
+    "perfect-freehand": "^1.2.3"
   }
 }

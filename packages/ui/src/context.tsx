@@ -17,7 +17,13 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import type { BoardEngine, BoardView, EngineSnapshot, SessionState } from '@dvizh/engine';
+import type {
+  BoardEngine,
+  BoardView,
+  EngineSnapshot,
+  PenSettings,
+  SessionState,
+} from '@dvizh/engine';
 import type { PrefsState, PrefsStore } from './stores/prefs-store';
 import type { UiState, UiStore } from './stores/ui-store';
 
@@ -80,6 +86,13 @@ export function useSession<T>(selector: (state: SessionState) => T): T {
   const { session } = useEngine();
   const subscribe = useCallback((onChange: () => void) => session.subscribe(onChange), [session]);
   return useExternalSelector(subscribe, () => selector(session.getState()));
+}
+
+/** A value derived from the pen's settings (width, line style, smoothing, mouse thinning). */
+export function usePen<T>(selector: (state: PenSettings) => T): T {
+  const { ink } = useEngine();
+  const subscribe = useCallback((onChange: () => void) => ink.subscribe(onChange), [ink]);
+  return useExternalSelector(subscribe, () => selector(ink.getState()));
 }
 
 /**

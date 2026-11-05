@@ -4,6 +4,7 @@
 import type { PageId } from '@dvizh/schema';
 import type { DocStore } from '@dvizh/store';
 import type { CameraController } from '../camera/controller';
+import type { InkSettingsStore } from '../ink/settings';
 import type { CasProvider, MathGraph, SceneQuery, SnapEngine } from '../services';
 import type { SessionState, ToolId } from '../session/state';
 import type { SessionStore } from '../session/store';
@@ -39,6 +40,8 @@ export interface CommandEngine {
   readonly store: DocStore;
   readonly session: SessionStore;
   readonly camera: CameraController;
+  /** The pen's settings (not document state). */
+  readonly ink: InkSettingsStore;
   readonly tools: ToolManager;
   readonly graph: MathGraph;
   readonly snap: SnapEngine;
