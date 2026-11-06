@@ -454,8 +454,14 @@ describe('rotatePatch (property)', () => {
             },
             1e-7 * (1 + Math.abs(x) + Math.abs(y) + Math.abs(px) + Math.abs(py) + 400),
           );
-          expect(now.rotation).toBeGreaterThan(-Math.PI - 1e-12);
-          expect(now.rotation).toBeLessThanOrEqual(Math.PI + 1e-12);
+          // A zero turn gives the item's own values back (see the next test); any other turn
+          // lands in (-pi, pi].
+          if (delta === 0) {
+            expect(now.rotation).toBe(rotation);
+          } else {
+            expect(now.rotation).toBeGreaterThan(-Math.PI - 1e-12);
+            expect(now.rotation).toBeLessThanOrEqual(Math.PI + 1e-12);
+          }
         },
       ),
       { numRuns: 400 },

@@ -247,6 +247,7 @@ test.describe('keyboard and labels', () => {
     await page.getByTestId('tool-select').click({ button: 'right' });
     await expect(page.getByTestId('flyout-hand')).toBeEnabled();
     await expect(page.getByTestId('flyout-select')).toBeEnabled();
+    await expect(page.getByTestId('flyout-lasso')).toBeEnabled();
   });
 
   test('the tool flyout opens by keyboard, by right click, and closes with Esc returning focus', async ({
@@ -259,6 +260,8 @@ test.describe('keyboard and labels', () => {
     const flyout = page.getByRole('menu', { name: 'Pointer tools' });
     await expect(flyout).toBeVisible();
     await expect(page.getByTestId('flyout-select')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByTestId('flyout-lasso')).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(page.getByTestId('flyout-hand')).toBeFocused();
     await page.keyboard.press('Enter');
