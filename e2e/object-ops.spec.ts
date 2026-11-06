@@ -138,8 +138,9 @@ const order = (list: Item[], parent: string): string[] =>
 
 /** The look of an item: everything but identity, place and order. */
 function look(i: Item): string {
-  const { id: _id, index: _index, parentId: _parent, pageId: _page, x: _x, y: _y, ...rest } = i;
-  return JSON.stringify(rest);
+  const copy: Record<string, unknown> = { ...i };
+  for (const key of ['id', 'index', 'parentId', 'pageId', 'x', 'y']) delete copy[key];
+  return JSON.stringify(copy);
 }
 
 async function pageId(page: Page): Promise<string> {

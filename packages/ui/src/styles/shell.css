@@ -229,6 +229,7 @@
   top: var(--dz-sp-3);
   left: 50%;
   z-index: var(--dz-z-chrome);
+  width: max-content;
   max-width: calc(100% - var(--dz-sp-6));
   transform: translateX(-50%);
   pointer-events: none;
