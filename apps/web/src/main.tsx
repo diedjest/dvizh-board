@@ -30,5 +30,5 @@ if (harness === 'render') {
 } else if (harness === 's1') {
   void import('./harness/s1-harness').then(({ mountS1Harness }) => mountS1Harness(container));
 } else {
-  mountApp(container, { platform: createWebPlatform() });
+  mountApp(container, { platform: createWebPlatform(), dev: import.meta.env.DEV });
 }
