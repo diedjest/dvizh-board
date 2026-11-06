@@ -136,6 +136,7 @@ export const en = {
   'toast.prefsSaveFailed': 'Your preferences could not be saved.',
 
   'command.tool.select': 'Select',
+  'command.tool.lasso': 'Lasso select',
   'command.tool.hand': 'Hand',
   'command.tool.pen': 'Pen',
   'command.pen.set': 'Change pen settings',
@@ -159,6 +160,9 @@ export const en = {
   'command.edit.undo': 'Undo',
   'command.edit.redo': 'Redo',
   'command.edit.cancel': 'Cancel',
+  'command.selection.delete': 'Delete selection',
+  'command.selection.lock': 'Lock selection',
+  'command.selection.unlock': 'Unlock selection',
   'command.view.zoomFit': 'Zoom to fit',
   'command.view.zoom100': 'Zoom to 100%',
   'command.view.zoomIn': 'Zoom in',

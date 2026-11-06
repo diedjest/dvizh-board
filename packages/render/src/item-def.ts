@@ -30,6 +30,18 @@ export interface RenderContext {
   readonly smoothing: SmoothingLevel;
 }
 
+/**
+ * How an item is resized. `from` is the item's `localBox` and `to` is where the content that
+ * spans it must span afterwards, both in the item's local space as it is BEFORE the change (its
+ * origin and rotation do not move; the returned patch moves the origin itself if it has to). The
+ * content is scaled along each local axis on its own; there is no flip, so `to.w` and `to.h` are
+ * never negative. An axis on which `from` has no extent cannot grow: it is only translated.
+ */
+export interface ResizeInfo {
+  readonly from: Rect;
+  readonly to: Rect;
+}
+
 export interface ItemDef<I extends AnyItem = AnyItem> {
   readonly type: I['type'];
   readonly schema: ZodType<I['props']>;
@@ -41,6 +53,23 @@ export interface ItemDef<I extends AnyItem = AnyItem> {
   draw(item: I, dc: DrawContext, rc: RenderContext): void;
   /** Geometry offered to the snap engine, in world coordinates. */
   snapFeatures?(item: I): SnapFeature[];
+  /**
+   * The box of the item's geometry in its local space: what a selection box surrounds. It leaves
+   * out the stroke width. An item without it can be moved and rotated but not resized.
+   */
+  localBox?(item: I, ctx: ItemCtx): Rect;
+  /**
+   * The patch that resizes the item (section 10.6): the fields that change, `props` whole. Items
+   * have no scale field, so a stroke rewrites its `points` and `bounds` and a shape its `w`, `h`,
+   * `points` and origin; widths stay as styled. Absent: the item cannot be resized.
+   */
+  onResize?(item: I, change: ResizeInfo): Partial<I>;
+  /**
+   * A world-space polyline that follows the item's geometry (a closed outline repeats its first
+   * point). At most a few hundred points. Lasso and crossing-marquee selection test it; without it
+   * they fall back to the corners of the local box.
+   */
+  outline?(item: I, ctx: ItemCtx): Vec2[];
 }
 
 export class DuplicateItemDefError extends Error {
@@ -91,5 +120,26 @@ export class ItemDefRegistry {
 
   snapFeatures(item: AnyItem): SnapFeature[] {
     return this.#defs.get(item.type)?.snapFeatures?.(item) ?? [];
+  }
+
+  /** The local geometry box of `item`, or undefined when its definition has none. */
+  localBox(item: AnyItem, ctx: ItemCtx): Rect | undefined {
+    return this.#defs.get(item.type)?.localBox?.(item, ctx);
+  }
+
+  /** True when the item's definition can resize it (it has a local box and `onResize`). */
+  canResize(item: AnyItem): boolean {
+    const def = this.#defs.get(item.type);
+    return def?.localBox !== undefined && def.onResize !== undefined;
+  }
+
+  /** The resize patch for `item`, or undefined when it cannot be resized. */
+  resize(item: AnyItem, change: ResizeInfo): Partial<AnyItem> | undefined {
+    return this.#defs.get(item.type)?.onResize?.(item, change);
+  }
+
+  /** The item's world outline, or undefined when its definition has none. */
+  outline(item: AnyItem, ctx: ItemCtx): Vec2[] | undefined {
+    return this.#defs.get(item.type)?.outline?.(item, ctx);
   }
 }

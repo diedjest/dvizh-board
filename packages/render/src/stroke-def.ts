@@ -8,9 +8,14 @@
 import type { DrawContext, PathData } from '@dvizh/draw';
 import type { Rect, Vec2 } from '@dvizh/geom2d';
 import { strokePath, type SmoothingLevel } from '@dvizh/ink';
-import { StrokePropsSchema, decodeStrokePoints, type StrokeItem } from '@dvizh/schema';
-import { distToSegment, localToWorld, placementMatrix, worldToLocal } from './geometry';
-import type { ItemDef, RenderContext } from './item-def';
+import {
+  StrokePropsSchema,
+  decodeStrokePoints,
+  encodeStrokePoints,
+  type StrokeItem,
+} from '@dvizh/schema';
+import { axisMap, distToSegment, localToWorld, placementMatrix, worldToLocal } from './geometry';
+import type { ItemDef, RenderContext, ResizeInfo } from './item-def';
 import { resolveColor } from './theme';
 
 /** World bounds of a stroke item: its local box, grown by the line width, rotated into place. */
@@ -68,11 +73,71 @@ function outlineOf(item: StrokeItem, smoothing: SmoothingLevel): PathData {
   return path;
 }
 
+/** An outline has at most this many points; a longer stroke is sampled at an even stride. */
+const MAX_OUTLINE_POINTS = 256;
+
+/**
+ * Resizes a stroke by rewriting its stored points and bounds in one patch. A stroke has no scale
+ * field, so the geometry itself changes; the width stays as styled and pressure is untouched. The
+ * new bounds are measured from the points as they are stored (Float32), so they match them exactly.
+ */
+function resizeStroke(item: StrokeItem, { from, to }: ResizeInfo): Partial<StrokeItem> {
+  const flat = pointsOf(item);
+  if (flat.length === 0) return {};
+  const mx = axisMap(from.x, from.w, to.x, to.w);
+  const my = axisMap(from.y, from.h, to.y, to.h);
+  const out = new Float32Array(flat.length);
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < flat.length; i += 3) {
+    // Rounded to Float32 first, so the bounds are those of the points that will be stored.
+    const x = Math.fround(mx.map(flat[i]!));
+    const y = Math.fround(my.map(flat[i + 1]!));
+    out[i] = x;
+    out[i + 1] = y;
+    out[i + 2] = flat[i + 2]!;
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  return {
+    props: {
+      ...item.props,
+      points: encodeStrokePoints(out),
+      bounds: [minX, minY, maxX, maxY],
+    },
+  };
+}
+
 export const strokeDef: ItemDef<StrokeItem> = {
   type: 'stroke',
   schema: StrokePropsSchema,
 
   bounds: (item) => strokeWorldBounds(item),
+
+  localBox(item) {
+    const [x0, y0, x1, y1] = item.props.bounds;
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  },
+
+  onResize: resizeStroke,
+
+  outline(item) {
+    const flat = pointsOf(item);
+    const count = flat.length / 3;
+    const stride = Math.max(1, Math.ceil(count / MAX_OUTLINE_POINTS));
+    const out: Vec2[] = [];
+    for (let i = 0; i < count; i += stride) {
+      out.push(localToWorld(item, { x: flat[i * 3]!, y: flat[i * 3 + 1]! }));
+    }
+    if (count > 0 && (count - 1) % stride !== 0) {
+      out.push(localToWorld(item, { x: flat[(count - 1) * 3]!, y: flat[(count - 1) * 3 + 1]! }));
+    }
+    return out;
+  },
 
   hitTest(item, p, tol) {
     const flat = pointsOf(item);

@@ -128,7 +128,71 @@ export type { InkContext, ToolCommands, ToolContext, ToolStateClass } from './to
 export { ERASER_TOOL_ID, ToolManager, UnknownToolError } from './tools/manager';
 export type { ToolErrorSite, ToolFactory, ToolManagerOptions } from './tools/manager';
 export { HandPanning, HandTool } from './tools/hand';
-export { SelectTool } from './tools/select';
+export {
+  DRAG_SLOP_PX,
+  LASSO_SPACING_PX,
+  LASSO_TOOL_ID,
+  LassoTool,
+  SELECTION_MOVE_LABEL,
+  SELECTION_RESIZE_LABEL,
+  SELECTION_ROTATE_LABEL,
+  SELECTION_TOOL_IDS,
+  SELECT_TOOL_ID,
+  SelectTool,
+  SelectionTool,
+} from './tools/select';
+export type { SelectionSnapshot } from './tools/select';
+export type { SelectionContext } from './tools/tool';
+export {
+  EDGE_HANDLE_MIN_PX,
+  HANDLE_HIT_PX,
+  HANDLE_HIT_TOUCH_PX,
+  HANDLE_PX,
+  MAX_EXTENT,
+  MIN_AXIS_EXTENT,
+  MIN_RESIZE_PX,
+  ROTATE_OFFSET_PX,
+  ROTATE_STEP,
+  WORLD_PLACE,
+  boundsOfPoints,
+  computeFrame,
+  frameCenter,
+  frameCorners,
+  frameHandles,
+  handleAxes,
+  insideLasso,
+  insideWindow,
+  isResizeHandle,
+  itemCorners,
+  normalizeAngle,
+  pickHandle,
+  resizeBox,
+  resizeCursor,
+  resizePatch,
+  rotatePatch,
+  segmentTouchesRect,
+  snapAngle,
+  touchesWindow,
+  translatePatch,
+} from './selection/geometry';
+export type {
+  FrameHandle,
+  HandleId,
+  ItemPatch,
+  ResizeHandleId,
+  ResizeOptions,
+  SelectionFrame,
+} from './selection/geometry';
+export {
+  SELECTION_DELETE_LABEL,
+  SELECTION_LOCK_LABEL,
+  SELECTION_UNLOCK_LABEL,
+  applyPlan,
+  deleteItems,
+  existingItems,
+  setItemsLocked,
+} from './selection/apply';
+export type { Plan } from './selection/apply';
 
 export { BUILTIN_COMMAND_LABEL_KEYS, registerBuiltinCommands } from './commands/builtin';
 export type { PenSetArgs, ShapeSetArgs, ZoomFitArgs } from './commands/builtin';

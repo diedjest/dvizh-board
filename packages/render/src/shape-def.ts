@@ -17,6 +17,7 @@ import type { Rect, SnapFeature, Vec2 } from '@dvizh/geom2d';
 import { ShapePropsSchema, type ShapeItem } from '@dvizh/schema';
 import {
   EPS,
+  axisMap,
   boxToRect,
   distToEllipse,
   distToPolyline,
@@ -31,7 +32,7 @@ import {
   type Box,
 } from './geometry';
 import { hatchSegments } from './hatch';
-import type { ItemDef, RenderContext } from './item-def';
+import type { ItemDef, RenderContext, ResizeInfo } from './item-def';
 import {
   FLATTEN_ERROR,
   HATCH_SPACING,
@@ -344,6 +345,67 @@ function snapFeaturesOf(item: ShapeItem): SnapFeature[] {
   return out;
 }
 
+// --- Selection box, resize, outline ----------------------------------------------------------
+
+/** The box of the shape's geometry in its local space (the stroke width is not part of it). */
+function localBoxOf(props: ShapeProps): Rect {
+  if (!isPointKind(props.kind)) return { x: 0, y: 0, w: props.w, h: props.h };
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const p of pointsOf(props)) {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+  }
+  return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+}
+
+/**
+ * Resizes a shape. A box shape takes the new `w` and `h` and moves its origin (its top-left
+ * corner) to where the box now starts; a point shape rewrites its `points` and takes the extent
+ * of the new points as `w` and `h`. The stroke and fill are untouched.
+ */
+function resizeShape(item: ShapeItem, { from, to }: ResizeInfo): Partial<ShapeItem> {
+  const props = item.props;
+  const mx = axisMap(from.x, from.w, to.x, to.w);
+  const my = axisMap(from.y, from.h, to.y, to.h);
+  if (isPointKind(props.kind)) {
+    const points = pointsOf(props).map((p): [number, number] => [mx.map(p.x), my.map(p.y)]);
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const [x, y] of points) {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+    return { props: { ...props, points, w: maxX - minX, h: maxY - minY } };
+  }
+  const origin = localToWorld(item, { x: mx.map(0), y: my.map(0) });
+  return {
+    x: origin.x,
+    y: origin.y,
+    props: { ...props, w: props.w * mx.scale, h: props.h * my.scale },
+  };
+}
+
+/** Greatest chord error when a curve is flattened for an outline, in world units. */
+const OUTLINE_ERROR = 1;
+
+function outlineOf(item: ShapeItem): Vec2[] {
+  const props = item.props;
+  if (isPointKind(props.kind)) return pointsOf(props).map((p) => localToWorld(item, p));
+  const ring = outlinePolygon(props, OUTLINE_ERROR);
+  const first = ring[0];
+  const closed = first === undefined ? ring : [...ring, first];
+  return closed.map((p) => localToWorld(item, p));
+}
+
 // --- Drawing --------------------------------------------------------------------------------
 
 /** Width of the hatch lines, in world units. */
@@ -395,4 +457,7 @@ export const shapeDef: ItemDef<ShapeItem> = {
   hitTest: (item, p, tol) => hitTestShape(item, p, tol),
   draw: drawShape,
   snapFeatures: snapFeaturesOf,
+  localBox: (item) => localBoxOf(item.props),
+  onResize: resizeShape,
+  outline: outlineOf,
 };

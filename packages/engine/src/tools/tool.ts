@@ -10,7 +10,7 @@
  * active state" holds for a tool whose author forgot to write `onCancel`.
  */
 import type { DrawContext } from '@dvizh/draw';
-import type { SceneIndex } from '@dvizh/render';
+import type { ItemDefRegistry, SceneIndex } from '@dvizh/render';
 import type { PageId, ShapeItem, Theme } from '@dvizh/schema';
 import type { DocStore } from '@dvizh/store';
 import type { CameraController } from '../camera/controller';
@@ -59,6 +59,18 @@ export interface ShapeContext {
   readonly draw: (item: ShapeItem, dc: DrawContext) => void;
 }
 
+/** What the selection tools need beyond the store and the scene index. */
+export interface SelectionContext {
+  /** How each item type is bounded, resized and outlined. */
+  readonly registry: ItemDefRegistry;
+  /** The shown page, or null when the board has none. */
+  readonly page: () => PageId | null;
+  /** The board cannot be edited (it was made by a newer version). */
+  readonly readOnly: () => boolean;
+  /** The theme of the shown page, for resolving color tokens on the overlay. */
+  readonly theme: () => Theme;
+}
+
 /** What a tool may use. Tools get everything through this, never through globals. */
 export interface ToolContext {
   readonly store: DocStore;
@@ -72,6 +84,7 @@ export interface ToolContext {
   readonly hud: HudHandle;
   readonly ink: InkContext;
   readonly shapes: ShapeContext;
+  readonly selection: SelectionContext;
 }
 
 /** The name of a tool's own idle state. */
