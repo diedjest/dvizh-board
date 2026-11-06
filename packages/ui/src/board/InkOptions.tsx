@@ -12,6 +12,7 @@ import { DASH_STYLES, getTheme } from '@dvizh/schema';
 import { usePen } from '../context';
 import { t, type MessageKey } from '../i18n';
 import { useDispatch } from '../use-dispatch';
+import { ColorPicker } from './ColorPicker';
 
 const WIDTH_LABELS: Readonly<Record<PenWidthPreset, MessageKey>> = {
   fine: 'ink.width.fine',
@@ -20,7 +21,7 @@ const WIDTH_LABELS: Readonly<Record<PenWidthPreset, MessageKey>> = {
   marker: 'ink.width.marker',
 };
 
-const DASH_LABELS = {
+export const DASH_LABELS = {
   solid: 'ink.dash.solid',
   dashed: 'ink.dash.dashed',
   dotted: 'ink.dash.dotted',
@@ -46,13 +47,13 @@ const HIGHLIGHT_COLORS = [
 ] as const satisfies readonly { token: string; label: MessageKey }[];
 
 /** The dash pattern of the sample line, scaled down so it fits the 24 px button. */
-const DASH_SAMPLE: Readonly<Record<(typeof DASH_STYLES)[number], string | undefined>> = {
+export const DASH_SAMPLE: Readonly<Record<(typeof DASH_STYLES)[number], string | undefined>> = {
   solid: undefined,
   dashed: '5 3',
   dotted: '0.1 4',
 };
 
-interface ChoiceProps {
+export interface ChoiceProps {
   readonly label: string;
   readonly pressed: boolean;
   readonly testId: string;
@@ -61,7 +62,7 @@ interface ChoiceProps {
 }
 
 /** A button that stands for one of several values; exactly one is pressed. */
-function Choice({ label, pressed, testId, onChoose, children }: ChoiceProps): ReactElement {
+export function Choice({ label, pressed, testId, onChoose, children }: ChoiceProps): ReactElement {
   return (
     <button
       type="button"
@@ -88,6 +89,7 @@ export function InkOptions(): ReactElement {
   const dash = usePen((pen) => pen.dash);
   const smoothing = usePen((pen) => pen.smoothing);
   const mouse = usePen((pen) => pen.mouseThinning);
+  const color = usePen((pen) => pen.color);
 
   const onSmoothing = (event: ChangeEvent<HTMLSelectElement>): void => {
     if (isSmoothingLevel(event.target.value))
@@ -101,6 +103,14 @@ export function InkOptions(): ReactElement {
 
   return (
     <div className="dz-ink" role="group" aria-label={t('ink.options')} data-testid="ink-options">
+      <ColorPicker
+        value={color}
+        label={t('ink.color')}
+        testId="ink-color"
+        onChange={(next) => {
+          if (next !== null) dispatch('pen.set', { color: next });
+        }}
+      />
       <div className="dz-ink__group" role="group" aria-label={t('ink.width')}>
         {PEN_WIDTH_PRESETS.map((id) => (
           <Choice

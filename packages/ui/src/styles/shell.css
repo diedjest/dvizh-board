@@ -470,3 +470,114 @@
 .dz-zoom__value:hover {
   background: var(--dz-bg-hover);
 }
+
+/* ---- ColorPicker, selection options ------------------------------------------------------ */
+.dz-ink__number {
+  width: 64px;
+}
+
+.dz-colorpicker {
+  position: relative;
+  display: inline-flex;
+}
+
+.dz-swatch__chip {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--dz-border-strong);
+  border-radius: var(--dz-radius-full);
+}
+
+.dz-swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--dz-control);
+  height: var(--dz-control);
+  padding: 0;
+  color: var(--dz-text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--dz-radius-md);
+}
+
+.dz-swatch:hover {
+  background: var(--dz-bg-hover);
+}
+
+.dz-swatch[aria-pressed='true'] {
+  color: var(--dz-accent-on-soft);
+  background: var(--dz-accent-soft);
+}
+
+.dz-colorpop {
+  position: absolute;
+  top: calc(100% + var(--dz-sp-3));
+  left: 0;
+  z-index: var(--dz-z-flyout);
+  display: flex;
+  flex-direction: column;
+  gap: var(--dz-sp-3);
+  padding: var(--dz-sp-3);
+  color: var(--dz-text);
+  white-space: normal;
+  background: var(--dz-bg-raised);
+  border: 1px solid var(--dz-border);
+  border-radius: var(--dz-radius-lg);
+  box-shadow: var(--dz-elev-2);
+}
+
+.dz-colorpop[data-align='end'] {
+  right: 0;
+  left: auto;
+}
+
+.dz-colorpop__row {
+  display: flex;
+  gap: var(--dz-sp-1);
+}
+
+.dz-colorpop__palette {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dz-sp-1);
+}
+
+.dz-colorpop__custom {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dz-sp-2);
+}
+
+.dz-colorpop__label,
+.dz-arrange__heading {
+  color: var(--dz-text-subtle);
+  font-size: var(--dz-fs-xs);
+}
+
+.dz-colorpop__fields {
+  display: flex;
+  gap: var(--dz-sp-2);
+  align-items: center;
+}
+
+.dz-colorpop__hex {
+  width: 96px;
+}
+
+.dz-colorpop__error {
+  margin: 0;
+  color: var(--dz-danger);
+  font-size: var(--dz-fs-xs);
+}
+
+.dz-arrange {
+  min-width: 240px;
+}
+
+.dz-arrange__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dz-sp-1);
+}

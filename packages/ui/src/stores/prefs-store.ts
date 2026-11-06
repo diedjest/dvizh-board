@@ -9,6 +9,8 @@
 import { decodeFeatures, type EngineFeatures, type PenSettings } from '@dvizh/engine';
 import type { SettingsPort } from '@dvizh/platform';
 import { createStore, type StoreApi } from 'zustand/vanilla';
+import type { ColorRef } from '@dvizh/schema';
+import { decodeRecent, pushRecent } from '../color';
 import { decodeLayout, layoutOf, type UiLayout } from './ui-store';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
@@ -43,6 +45,7 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | und
 export class PrefsStore {
   readonly #settings: SettingsPort | null;
   readonly #api: StoreApi<PrefsState> = createStore<PrefsState>(() => ({ ...DEFAULT_PREFS }));
+  readonly #recent: StoreApi<readonly ColorRef[]> = createStore<readonly ColorRef[]>(() => []);
   readonly #delay: number;
   readonly #onSaveError: (error: unknown) => void;
   #raw: Record<string, unknown> = {};
@@ -88,6 +91,7 @@ export class PrefsStore {
     if (typeof loaded !== 'object' || loaded === null) return;
     this.#raw = { ...loaded };
     this.#layoutLoaded = decodeLayout(loaded['ui']);
+    this.#recent.setState(decodeRecent(loaded['recentColors']), true);
     const theme = oneOf(loaded['theme'], THEME_PREFERENCES);
     const touch = oneOf(loaded['touch'], TOUCH_PREFERENCES);
     this.#api.setState({
@@ -117,6 +121,23 @@ export class PrefsStore {
   /** Records the pen settings to save (the engine's pen settings changed). */
   setPen(pen: PenSettings): void {
     this.#pen = pen;
+    this.#schedule();
+  }
+
+  /** The colors used last, newest first (the color picker's "recent" row). */
+  get recentColors(): readonly ColorRef[] {
+    return this.#recent.getState();
+  }
+
+  subscribeRecentColors(listener: () => void): () => void {
+    return this.#recent.subscribe(listener);
+  }
+
+  /** Remembers `color` as the most recently used. */
+  addRecentColor(color: ColorRef): void {
+    const next = pushRecent(this.#recent.getState(), color);
+    if (JSON.stringify(next) === JSON.stringify(this.#recent.getState())) return;
+    this.#recent.setState(next, true);
     this.#schedule();
   }
 
@@ -184,6 +205,8 @@ export class PrefsStore {
     const next: Record<string, unknown> = { ...this.#raw, theme, touch };
     if (this.#layout !== null) next['ui'] = this.#layout;
     if (this.#pen !== null) next['pen'] = this.#pen;
+    const recent = this.#recent.getState();
+    if (recent.length > 0 || 'recentColors' in this.#raw) next['recentColors'] = recent;
     try {
       await settings.save(next);
       this.#raw = next;
