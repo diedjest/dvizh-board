@@ -9,7 +9,7 @@
  * Points and tolerances given to a definition are in WORLD units. Items have no scale field, so an
  * item's local-to-world map is rigid and a distance is the same in both spaces.
  */
-import type { DrawContext } from '@dvizh/draw';
+import type { DrawContext, ImageRef } from '@dvizh/draw';
 import type { Rect, SnapFeature, Vec2 } from '@dvizh/geom2d';
 import type { SmoothingLevel } from '@dvizh/ink';
 import type { AnyItem, Theme } from '@dvizh/schema';
@@ -23,11 +23,21 @@ export interface ItemCtx {
   children(parentId: string): readonly AnyItem[];
 }
 
+/**
+ * Where image pixels come from. `get` returns the same `ImageRef` for the same blob every time;
+ * its `_native` is set once the pixels are decoded, and until then a drawer shows a placeholder.
+ */
+export interface ImageProvider {
+  get(blob: string, width: number, height: number): ImageRef;
+}
+
 /** What drawing depends on besides the item: the theme its color tokens resolve against. */
 export interface RenderContext {
   readonly theme: Theme;
   /** Outline smoothing for ink. A display preference; stored points are never smoothed. */
   readonly smoothing: SmoothingLevel;
+  /** Image pixels by blob hash. Absent: images are drawn as placeholders (export, tests). */
+  readonly images?: ImageProvider;
 }
 
 /**

@@ -216,8 +216,18 @@ export class SceneIndex {
       this.#owner.clear();
       return;
     }
+    // A group's bounds are the union of its descendants', so a change to an item also changes the
+    // bounds of every group above it, before and after the change (a child may have left one).
+    const touched = new Set<string>();
     for (const id of batch.ids) {
       if (!id.startsWith('item:')) continue;
+      touched.add(id);
+      const before = this.#owner.get(id)?.entries.get(id)?.item;
+      if (before !== undefined) this.#addGroupAncestors(before, touched);
+      const after = this.#itemById(id);
+      if (after !== undefined) this.#addGroupAncestors(after, touched);
+    }
+    for (const id of touched) {
       const old = this.#owner.get(id);
       if (old !== undefined) {
         const entry = old.entries.get(id);
@@ -236,6 +246,32 @@ export class SceneIndex {
       page.tree.insert(entry);
       this.#owner.set(id, page);
     }
+  }
+
+  /** Adds the ids of the groups above `item` (nearest first) to `into`. */
+  #addGroupAncestors(item: AnyItem, into: Set<string>): void {
+    let parent = item.parentId;
+    for (let depth = 0; depth < MAX_DEPTH && parent.startsWith('item:'); depth += 1) {
+      const up = this.#itemById(parent);
+      if (up === undefined || up.type !== 'group') return;
+      into.add(up.id);
+      parent = up.parentId;
+    }
+  }
+
+  /**
+   * The outermost group `item` belongs to, or `item` itself when it is in no group. A hit on a
+   * child of a group selects the group, so tools resolve hits through this.
+   */
+  groupRoot(item: AnyItem): AnyItem {
+    let top = item;
+    for (let depth = 0; depth < MAX_DEPTH; depth += 1) {
+      if (!top.parentId.startsWith('item:')) return top;
+      const up = this.#itemById(top.parentId);
+      if (up === undefined || up.type !== 'group') return top;
+      top = up;
+    }
+    return top;
   }
 
   /** Sorts items bottom first by the z-order of their ancestors and themselves. */

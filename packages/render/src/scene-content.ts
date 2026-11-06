@@ -10,7 +10,7 @@ import type { DrawContext } from '@dvizh/draw';
 import type { Rect } from '@dvizh/geom2d';
 import type { SmoothingLevel } from '@dvizh/ink';
 import type { AnyItem, PageId, Theme } from '@dvizh/schema';
-import type { ItemDefRegistry } from './item-def';
+import type { ImageProvider, ItemDefRegistry } from './item-def';
 import type { SceneIndex } from './scene-index';
 import type { StaticContentSource, StaticDrawable } from './static-layer';
 
@@ -23,6 +23,8 @@ export interface SceneContentOptions {
   readonly theme: () => Theme;
   /** Outline smoothing for ink. The stored points are never smoothed. */
   readonly smoothing: () => SmoothingLevel;
+  /** Image pixels, when the host can supply them. */
+  readonly images?: ImageProvider;
 }
 
 export class SceneContent implements StaticContentSource {
@@ -46,12 +48,16 @@ export class SceneContent implements StaticContentSource {
   #drawable(item: AnyItem): StaticDrawable {
     const cached = this.#drawables.get(item);
     if (cached !== undefined) return cached;
-    const { scene, registry, theme, smoothing } = this.#options;
+    const { scene, registry, theme, smoothing, images } = this.#options;
     const bounds = registry.bounds(item, scene.ctx) ?? { x: 0, y: 0, w: 0, h: 0 };
     const drawable: StaticDrawable = {
       bounds,
       draw: (dc: DrawContext) => {
-        registry.draw(item, dc, { theme: theme(), smoothing: smoothing() });
+        registry.draw(item, dc, {
+          theme: theme(),
+          smoothing: smoothing(),
+          ...(images === undefined ? {} : { images }),
+        });
       },
     };
     this.#drawables.set(item, drawable);

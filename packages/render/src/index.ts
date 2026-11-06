@@ -65,7 +65,9 @@ export type {
 } from './static-layer';
 export { createItemDefs } from './builtin-items';
 export { DuplicateItemDefError, ItemDefRegistry } from './item-def';
-export type { ItemCtx, ItemDef, RenderContext, ResizeInfo } from './item-def';
+export type { ImageProvider, ItemCtx, ItemDef, RenderContext, ResizeInfo } from './item-def';
+export { createGroupDef } from './group-def';
+export { imageDef } from './image-def';
 export {
   EPS,
   axisMap,
