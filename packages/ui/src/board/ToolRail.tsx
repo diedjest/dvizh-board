@@ -28,6 +28,7 @@ export const TOOL_GROUPS: readonly GroupSpec[] = [
     labelKey: 'rail.group.pointer',
     tools: [
       { id: 'select', icon: 'select', labelKey: 'command.tool.select' },
+      { id: 'lasso', icon: 'lasso', labelKey: 'command.tool.lasso' },
       { id: 'hand', icon: 'hand', labelKey: 'command.tool.hand' },
     ],
   },

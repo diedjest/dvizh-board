@@ -74,6 +74,7 @@ describe('BoardEngine: the facade of section 8.1', () => {
     expect(e.tools.activeId).toBe('select');
     expect(e.tools.ids).toEqual([
       'select',
+      'lasso',
       'hand',
       'pen',
       'highlighter',

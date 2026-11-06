@@ -44,7 +44,7 @@ import { HandTool } from './tools/hand';
 import { ToolManager } from './tools/manager';
 import { LaserTool } from './tools/laser';
 import { HighlighterTool, PenTool } from './tools/pen';
-import { SelectTool } from './tools/select';
+import { LassoTool, SELECTION_TOOL_IDS, SelectTool } from './tools/select';
 import { SHAPE_TOOLS, ShapeTool } from './tools/shape';
 import type { ToolContext } from './tools/tool';
 
@@ -230,6 +230,12 @@ export class BoardEngine implements CommandEngine {
             smoothing: this.ink.getState().smoothing,
           }),
       },
+      selection: {
+        registry: this.items,
+        page: () => this.#pageId,
+        readOnly: () => this.board.view.readOnly,
+        theme: () => this.renderer.theme,
+      },
     };
     this.tools = new ToolManager({
       context,
@@ -237,6 +243,7 @@ export class BoardEngine implements CommandEngine {
       onError: (error) => this.#onError(error, 'tool'),
     });
     this.tools.register('select', (ctx) => new SelectTool(ctx));
+    this.tools.register('lasso', (ctx) => new LassoTool(ctx));
     this.tools.register('hand', (ctx) => new HandTool(ctx));
     this.tools.register('pen', (ctx) => new PenTool(ctx));
     this.tools.register('highlighter', (ctx) => new HighlighterTool(ctx));
@@ -281,6 +288,13 @@ export class BoardEngine implements CommandEngine {
     this.#unsubscribes.push(
       board.subscribe(() => this.#syncPage()),
       this.store.subscribe((batch) => this.#onBatch(batch)),
+      // The selection is shown by the selection tools only; leaving them clears it, so Delete
+      // never acts on a selection nobody can see.
+      this.session.subscribe((state, previous) => {
+        if (state.activeTool === previous.activeTool) return;
+        if (SELECTION_TOOL_IDS.has(state.activeTool) || state.selection.length === 0) return;
+        this.session.setSelection([]);
+      }),
       this.ink.subscribe((state, previous) => {
         // Smoothing shapes every stroke's outline, so everything drawn is redrawn.
         if (state.smoothing === previous.smoothing) return;
@@ -371,7 +385,7 @@ export class BoardEngine implements CommandEngine {
 
   /**
    * Esc: ends a pan or pinch, else cancels the active tool's current state, else leaves the plane
-   * in focus. Returns true when something was cancelled.
+   * in focus, else clears the selection. Returns true when something was cancelled.
    */
   cancelInteraction(): boolean {
     const gesture = this.gestures.cancel();
@@ -379,6 +393,10 @@ export class BoardEngine implements CommandEngine {
     if (gesture || tool) return true;
     if (this.session.getState().focusedPlaneId !== null) {
       this.session.setFocusedPlane(null);
+      return true;
+    }
+    if (this.session.getState().selection.length > 0) {
+      this.session.setSelection([]);
       return true;
     }
     return false;
@@ -455,7 +473,10 @@ export class BoardEngine implements CommandEngine {
         Object.entries(saved.cameras).filter(([pageId]) => pages.has(pageId)),
       );
     }
-    if (saved.selection !== undefined) keep.selection = saved.selection.filter(exists);
+    // The selection is shown by the selection tools only, so it comes back only with them.
+    const selectionTool = SELECTION_TOOL_IDS.has(saved.activeTool ?? 'select');
+    if (saved.selection !== undefined)
+      keep.selection = selectionTool ? saved.selection.filter(exists) : [];
     if (saved.focusedPlaneId !== undefined) {
       keep.focusedPlaneId =
         saved.focusedPlaneId !== null && exists(saved.focusedPlaneId) ? saved.focusedPlaneId : null;

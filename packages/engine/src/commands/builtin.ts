@@ -11,12 +11,14 @@
 import type { Rect } from '@dvizh/geom2d';
 import type { PenSettings } from '../ink/settings';
 import type { ShapeSettingsChange } from '../shapes/settings';
+import { deleteItems, setItemsLocked } from '../selection/apply';
 import { SHAPE_TOOLS } from '../tools/shape';
 import type { CommandRegistry } from './registry';
 
 /** Tools that Appendix C binds to a key, and the label of each. */
 const TOOL_COMMANDS: readonly (readonly [tool: string, labelKey: string])[] = [
   ['select', 'command.tool.select'],
+  ['lasso', 'command.tool.lasso'],
   ['hand', 'command.tool.hand'],
   ['pen', 'command.tool.pen'],
   ['highlighter', 'command.tool.highlighter'],
@@ -67,6 +69,9 @@ export const BUILTIN_COMMAND_LABEL_KEYS: readonly string[] = [
   'command.edit.undo',
   'command.edit.redo',
   'command.edit.cancel',
+  'command.selection.delete',
+  'command.selection.lock',
+  'command.selection.unlock',
   'command.view.zoomFit',
   'command.view.zoom100',
   'command.view.zoomIn',
@@ -111,6 +116,38 @@ export function registerBuiltinCommands(registry: CommandRegistry): void {
     hidden: true,
     run: (engine) => {
       engine.cancelInteraction();
+    },
+  });
+
+  // Commands on the selection. Locked items are never deleted; locking and unlocking are the way
+  // to change that. Each is one transaction, so one undo step.
+  const hasSelection = (s: {
+    session: { selection: readonly unknown[] };
+    readOnly: boolean;
+    interacting: boolean;
+  }): boolean => s.session.selection.length > 0 && !s.readOnly && !s.interacting;
+  registry.register({
+    id: 'selection.delete',
+    labelKey: 'command.selection.delete',
+    when: hasSelection,
+    run: (engine) => {
+      deleteItems(engine.store, engine.session.getState().selection);
+    },
+  });
+  registry.register({
+    id: 'selection.lock',
+    labelKey: 'command.selection.lock',
+    when: hasSelection,
+    run: (engine) => {
+      setItemsLocked(engine.store, engine.session.getState().selection, true);
+    },
+  });
+  registry.register({
+    id: 'selection.unlock',
+    labelKey: 'command.selection.unlock',
+    when: hasSelection,
+    run: (engine) => {
+      setItemsLocked(engine.store, engine.session.getState().selection, false);
     },
   });
 

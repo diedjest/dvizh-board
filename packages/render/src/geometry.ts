@@ -28,6 +28,21 @@ export interface Box {
 /** Lengths below this count as zero (world units). */
 export const EPS = 1e-9;
 
+/**
+ * Maps one coordinate when an interval starting at `from` with extent `fromSize` is stretched to
+ * start at `to` with extent `toSize`. An interval with no extent (under `EPS`) cannot grow: its
+ * scale is 1 and it is only translated.
+ */
+export function axisMap(
+  from: number,
+  fromSize: number,
+  to: number,
+  toSize: number,
+): { readonly scale: number; map(v: number): number } {
+  const scale = fromSize > EPS ? toSize / fromSize : 1;
+  return { scale, map: (v) => to + (v - from) * scale };
+}
+
 /** The local-to-world matrix of an item, in `DrawContext.transform` order. */
 export function placementMatrix(p: Placement): Mat2D {
   const cos = Math.cos(p.rotation);

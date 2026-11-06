@@ -65,7 +65,16 @@ export type {
 } from './static-layer';
 export { createItemDefs } from './builtin-items';
 export { DuplicateItemDefError, ItemDefRegistry } from './item-def';
-export type { ItemCtx, ItemDef, RenderContext } from './item-def';
+export type { ItemCtx, ItemDef, RenderContext, ResizeInfo } from './item-def';
+export {
+  EPS,
+  axisMap,
+  distToSegment,
+  localToWorld,
+  pointInPolygon,
+  worldToLocal,
+} from './geometry';
+export type { Placement } from './geometry';
 export { HIT_TOLERANCE_PX, SceneIndex } from './scene-index';
 export type { HitOptions, SceneIndexOptions } from './scene-index';
 export { SceneContent } from './scene-content';
