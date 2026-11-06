@@ -138,6 +138,7 @@ Each row is binding until superseded. Changes append a new row; existing rows ar
 | ADR-020 | **Drawing contracts live in a pure `@dvizh/draw` package** | Node drawers in `render`; `graph` depending on `render` | Node kinds and item definitions both draw. A shared interface package below them keeps "add a kind in one place" true without a dependency cycle |
 | ADR-021 | **View state is persisted but not undoable** (`origin: 'view'`) | Undoable camera changes; device-local view | Reopening a board should restore each plane and 3D scene as left, but Ctrl+Z must not step through pan and orbit gestures |
 | ADR-022 | **Spike S4 passed: raw IPC carries a 50 MB snapshot; no chunked fallback** | Rust streaming chunks over a Tauri channel | Measured in the real desktop app (debug build, Windows 11): 50 MB written through `writeSnapshot` in 854 ms on average (60 MB/s, includes the SQLite write) and read through `loadState` in 564 ms (89 MB/s), 5 rounds, SHA-256 identical both ways. The page stayed responsive: the longest gap between 10 ms timer ticks was 49 ms up and 11 ms down. Re-measure on a release build if snapshots grow beyond this size |
+| ADR-024 | **Selection handles are generic on the selection frame; `ItemDef` gains `localBox`, `outline`, and `onResize` instead of `handles`** | Per-item `handles(item): Handle[]` | Every resizable item type gets the same eight resize handles plus a rotate handle on its own rotated frame, and a multi-select uses one world-aligned frame. Items only describe their local box, an outline for lasso tests, and how a resize patches their props (strokes rewrite `points` and `bounds` together). Added in M07b |
 
 ---
 
@@ -1129,7 +1130,8 @@ interface ItemDef<I extends Item = Item> {
   bounds(item: I, ctx: ItemCtx): Rect;
   hitTest(item: I, p: Vec2, tol: number, ctx: ItemCtx): boolean;
   draw(item: I, dc: DrawContext, rc: RenderContext): void;
-  handles?(item: I): Handle[];
+  localBox?(item: I, ctx: ItemCtx): Rect;
+  outline?(item: I, ctx: ItemCtx): Vec2[];
   snapFeatures?(item: I): SnapFeature[];
   onResize?(item: I, change: ResizeInfo): Partial<I>;
 }
