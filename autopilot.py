@@ -7,15 +7,13 @@ developer and qa-reviewer subagents. The procedure itself lives in
 that each one really advanced PROGRESS.md and git.
 
 Usage:
-    python autopilot.py                  Run through Q11
+    python autopilot.py                  Run through Q11 (auto-waits on limits)
     python autopilot.py --until "Gate A"
     python autopilot.py --max-steps 3
+    python autopilot.py --no-wait        Exit immediately on limit/failure
     python autopilot.py --dry-run
 
 Exit codes: 0 finished, 1 failed, 2 blocked or needs the owner, 130 interrupted.
-
-To continue after a stop, run it again. A session that died partway leaves its
-milestone branch checked out, and the next run resumes on that branch.
 
 Standard library only. Requires Python 3.10+.
 """
@@ -29,6 +27,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -38,6 +37,7 @@ ROOT = Path(__file__).resolve().parent
 PROMPTS_FILE = ROOT / "PROMPTS.md"
 PROGRESS_FILE = ROOT / "PROGRESS.md"
 LOG_FILE = ROOT / ".claude" / "autopilot.log"
+LOCK_FILE = ROOT / ".claude" / "autopilot.lock"
 
 MODEL = "sonnet"
 EFFORT = "high"
@@ -47,6 +47,12 @@ REVIEW_LOOP_PROMPT = "Q11"
 RELEASE_PROMPT = "Q12"
 CLEAN_PASSES_REQUIRED = 2
 
+# Настройки автоожидания и перезапуска
+LIMIT_BUFFER_SEC = 60          # Запас в секундах после времени сброса лимита
+FALLBACK_LIMIT_WAIT_SEC = 900  # 15 минут, если точное время сброса не пришло
+DEFAULT_RETRY_DELAY_SEC = 120  # 2 минуты паузы перед перезапуском после сбоя сессии
+DEFAULT_MAX_RETRIES = 10       # Максимум подряд идущих сбоев (не лимитов) на одном шаге
+
 EXIT_OK = 0
 EXIT_FAILED = 1
 EXIT_BLOCKED = 2
@@ -55,6 +61,7 @@ EXIT_INTERRUPTED = 130
 PROMPT_HEADING = re.compile(r"^### (M\d{2}[a-c]?|Gate [A-F]|Q\d{2}|X\d{2}|W\d{2}) — (.+)$", re.M)
 PROMPT_BLOCK = re.compile(r"^```text\n(.*?)^```$", re.M | re.S)
 EMPTY_VALUES = {"", "none", "-", "—", "n/a", "<id>"}
+LIMIT_KEYWORDS = ("usage limit", "rate limit", "resets at", "5-hour", "too many requests", "overloaded")
 
 
 class Stop(Exception):
@@ -64,6 +71,77 @@ class Stop(Exception):
         super().__init__(message)
         self.code = code
         self.message = message
+
+
+class LimitReached(Exception):
+    """Raised when Claude hits a usage/rate limit and needs to sleep before resuming."""
+
+    def __init__(self, message: str, resets_at: float | None = None) -> None:
+        super().__init__(message)
+        self.message = message
+        self.resets_at = resets_at
+
+
+class SessionRetry(Exception):
+    """Raised when a session fails or stops partway and can be retried."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
+class ProcessLock:
+    """OS-level file lock preventing duplicate autopilot instances."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.handle: Any = None
+
+    def acquire(self) -> bool:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.handle = self.path.open("a+", encoding="utf-8")
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                self.handle.seek(0)
+                if self.path.stat().st_size == 0:
+                    self.handle.write(" ")
+                    self.handle.flush()
+                self.handle.seek(0)
+                msvcrt.locking(self.handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(self.handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.handle.seek(0)
+            self.handle.truncate()
+            self.handle.write(f"{os.getpid()}\n")
+            self.handle.flush()
+            return True
+        except OSError:
+            self.handle.close()
+            self.handle = None
+            return False
+
+    def release(self) -> None:
+        if self.handle is None:
+            return
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                self.handle.seek(0)
+                msvcrt.locking(self.handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(self.handle.fileno(), fcntl.LOCK_UN)
+        except OSError:
+            pass
+        finally:
+            self.handle.close()
+            self.handle = None
 
 
 @dataclass
@@ -177,7 +255,6 @@ def read_progress(prompts: dict[str, Prompt]) -> Progress:
         next=canonical_id(status_field(status, "Next prompt"), prompts),
     )
 
-    # The Blocked line is the signal. "BLOCKED" elsewhere can be resolved history.
     blocked_line = status_field(status, "Blocked")
     if blocked_line is not None:
         progress.blocked = clean_value(blocked_line)
@@ -322,6 +399,23 @@ def describe_tool(block: dict[str, Any]) -> str:
     return name
 
 
+def normalize_timestamp(raw: Any) -> float | None:
+    if not isinstance(raw, (int, float)):
+        return None
+    value = float(raw)
+    # Если timestamp пришёл в миллисекундах, переводим в секунды
+    if value > 10_000_000_000:
+        value /= 1000.0
+    return value
+
+
+def looks_like_limit(text: str | None) -> bool:
+    if not text:
+        return False
+    lowered = text.lower()
+    return any(keyword in lowered for keyword in LIMIT_KEYWORDS)
+
+
 class StreamRenderer:
     """Turns Claude Code's stream-json events into readable live output."""
 
@@ -329,6 +423,7 @@ class StreamRenderer:
         self.log = log
         self.result: dict[str, Any] | None = None
         self.limit_message: str | None = None
+        self.resets_at: float | None = None
         self.agents: dict[str, str] = {}
 
     def feed(self, raw: str) -> None:
@@ -339,6 +434,8 @@ class StreamRenderer:
             event = json.loads(line)
         except ValueError:
             self.log.write(line)
+            if looks_like_limit(line) and self.limit_message is None:
+                self.limit_message = f"Usage limit detected in output: {line.strip()}"
             return
         if not isinstance(event, dict):
             self.log.write(line)
@@ -385,8 +482,9 @@ class StreamRenderer:
         info = event.get("rate_limit_info")
         if not isinstance(info, dict) or info.get("status") != "rejected":
             return
-        resets = info.get("resetsAt")
-        when = datetime.fromtimestamp(resets).strftime("%Y-%m-%d %H:%M") if isinstance(resets, (int, float)) else "unknown"
+        resets = normalize_timestamp(info.get("resetsAt"))
+        self.resets_at = resets
+        when = datetime.fromtimestamp(resets).strftime("%Y-%m-%d %H:%M:%S") if resets is not None else "unknown"
         self.limit_message = f"Usage limit reached. It resets at {when}."
         self.log.write(self.limit_message)
 
@@ -399,13 +497,12 @@ class StreamRenderer:
 
 
 def run_session(prompt: Prompt, resume: bool, log: Log) -> None:
-    """Runs one fresh session and raises Stop if the session itself failed."""
+    """Runs one fresh session and raises LimitReached or SessionRetry on failure."""
     executable = shutil.which("claude")
     if executable is None:
         raise Stop(EXIT_FAILED, "The claude command was not found on PATH.")
     command = [executable, *claude_command()[1:]]
     renderer = StreamRenderer(log)
-    # The prompt goes over stdin because newlines do not survive Windows argument quoting.
     process = subprocess.Popen(
         command,
         cwd=ROOT,
@@ -435,22 +532,22 @@ def run_session(prompt: Prompt, resume: bool, log: Log) -> None:
         raise
 
     if renderer.limit_message is not None:
-        raise Stop(EXIT_FAILED, f"{prompt.id}: {renderer.limit_message} Run this script again after that to resume.")
+        raise LimitReached(f"{prompt.id}: {renderer.limit_message}", renderer.resets_at)
+
+    if renderer.result is not None and renderer.result.get("is_error"):
+        detail = str(renderer.result.get("result") or renderer.result.get("subtype") or "")
+        if looks_like_limit(detail):
+            raise LimitReached(f"{prompt.id}: limit reported in result: {detail}", renderer.resets_at)
+        raise SessionRetry(f"{prompt.id}: the session reported an error: {detail}")
+
     if code != 0:
-        raise Stop(EXIT_FAILED, f"{prompt.id}: claude exited with code {code}.")
+        raise SessionRetry(f"{prompt.id}: claude exited with code {code}.")
     if renderer.result is None:
-        raise Stop(EXIT_FAILED, f"{prompt.id}: the session ended without a result event.")
-    if renderer.result.get("is_error"):
-        detail = renderer.result.get("result") or renderer.result.get("subtype")
-        raise Stop(EXIT_FAILED, f"{prompt.id}: the session reported an error: {detail}")
+        raise SessionRetry(f"{prompt.id}: the session ended without a result event.")
 
 
 def refresh_windows_path() -> None:
-    """Adds PATH entries from the registry to this process.
-
-    M00 installs Node and Rust. This process started earlier, so without this
-    every later session would still report those tools as missing.
-    """
+    """Adds PATH entries from the registry to this process."""
     if os.name != "nt":
         return
     import winreg
@@ -475,7 +572,7 @@ def refresh_windows_path() -> None:
 
 
 def fail_verify(prompt_id: str, message: str) -> NoReturn:
-    raise Stop(EXIT_FAILED, f"{prompt_id}: {message} Stopping, so no later prompt builds on an unverified result.")
+    raise SessionRetry(f"{prompt_id}: {message}")
 
 
 def require_git_finished(prompt_id: str, tags: list[str]) -> None:
@@ -491,7 +588,7 @@ def require_git_finished(prompt_id: str, tags: list[str]) -> None:
 
 
 def verify_session(prompt_id: str, before: Progress, after: Progress, order: list[str]) -> None:
-    """Confirms the session did what it was asked to. Raises Stop if not."""
+    """Confirms the session did what it was asked to. Raises SessionRetry or Stop if not."""
     if after.blocked:
         raise blocked_stop(after)
     if not after.exists:
@@ -540,7 +637,6 @@ def human_checks_stop(progress: Progress) -> Stop:
 
 
 def next_prompt_id(progress: Progress, order: list[str]) -> str:
-    # A block during M00 can create PROGRESS.md before any prompt has completed.
     if not progress.exists or (progress.last is None and progress.next is None):
         return FIRST_PROMPT
     if progress.next is None or progress.next not in order:
@@ -550,6 +646,23 @@ def next_prompt_id(progress: Progress, order: list[str]) -> str:
 
 def target_reached(progress: Progress, until: str, order: list[str]) -> bool:
     return progress.last in order and order.index(progress.last) >= order.index(until)
+
+
+def compute_limit_sleep(resets_at: float | None) -> int:
+    if resets_at is not None:
+        remaining = int(resets_at - time.time()) + LIMIT_BUFFER_SEC
+        if remaining > 0:
+            return remaining
+    return FALLBACK_LIMIT_WAIT_SEC
+
+
+def wait_with_log(seconds: int, reason: str, log: Log) -> None:
+    wake_time = datetime.fromtimestamp(time.time() + seconds).strftime("%Y-%m-%d %H:%M:%S")
+    minutes = max(1, round(seconds / 60))
+    log.write(f"[auto-wait] {reason}")
+    log.write(f"[auto-wait] Sleeping for {seconds}s (~{minutes} min) until {wake_time}...")
+    time.sleep(seconds)
+    log.write("[auto-wait] Waking up and resuming autopilot...")
 
 
 def dry_run(args: argparse.Namespace, prompts: dict[str, Prompt], until: str) -> int:
@@ -580,20 +693,22 @@ def dry_run(args: argparse.Namespace, prompts: dict[str, Prompt], until: str) ->
 
 def run(args: argparse.Namespace, prompts: dict[str, Prompt], until: str, log: Log) -> int:
     order = list(prompts)
-    steps = 0
+    completed_steps = 0
+    consecutive_failures = 0
+
     while True:
         progress = read_progress(prompts)
         if progress.blocked:
             raise blocked_stop(progress)
         if target_reached(progress, until, order):
-            log.write(f"Done: {until} is complete after {steps} session(s) in this run.")
+            log.write(f"Done: {until} is complete after {completed_steps} completed session(s) in this run.")
             return EXIT_OK
 
         prompt_id = next_prompt_id(progress, order)
         if order.index(prompt_id) > order.index(until):
             log.write(f"Done: the next prompt {prompt_id} is past the target {until}.")
             return EXIT_OK
-        if args.max_steps is not None and steps >= args.max_steps:
+        if args.max_steps is not None and completed_steps >= args.max_steps:
             log.write(f"Stopped at --max-steps {args.max_steps}. Next prompt: {prompt_id}.")
             return EXIT_OK
         if prompt_id == RELEASE_PROMPT and progress.human_pending:
@@ -601,12 +716,39 @@ def run(args: argparse.Namespace, prompts: dict[str, Prompt], until: str, log: L
 
         resume = preflight(prompt_id)
         refresh_windows_path()
-        steps += 1
+        step_num = completed_steps + 1
         label = " (resuming)" if resume else ""
         log.write("")
-        log.write(f"=== Step {steps}: {prompt_id} — {prompts[prompt_id].title}{label} ===")
-        run_session(prompts[prompt_id], resume, log)
-        verify_session(prompt_id, progress, read_progress(prompts), order)
+        log.write(f"=== Step {step_num}: {prompt_id} — {prompts[prompt_id].title}{label} ===")
+
+        try:
+            run_session(prompts[prompt_id], resume, log)
+            verify_session(prompt_id, progress, read_progress(prompts), order)
+        except LimitReached as limit_exc:
+            if args.no_wait:
+                raise Stop(EXIT_FAILED, f"{limit_exc.message} Run this script again after that to resume.")
+            consecutive_failures = 0
+            sleep_sec = compute_limit_sleep(limit_exc.resets_at)
+            wait_with_log(sleep_sec, limit_exc.message, log)
+            continue
+        except SessionRetry as retry_exc:
+            if args.no_wait:
+                raise Stop(EXIT_FAILED, f"{retry_exc.message} Stopping, so no later prompt builds on an unverified result.")
+            consecutive_failures += 1
+            if consecutive_failures > args.max_retries:
+                raise Stop(
+                    EXIT_FAILED,
+                    f"{retry_exc.message} Exceeded {args.max_retries} consecutive retries on {prompt_id}.",
+                )
+            wait_with_log(
+                args.retry_delay,
+                f"{retry_exc.message} (retry {consecutive_failures}/{args.max_retries})",
+                log,
+            )
+            continue
+
+        completed_steps += 1
+        consecutive_failures = 0
         log.write(f"=== Verified: {prompt_id} ===")
 
 
@@ -620,26 +762,54 @@ def positive_int(value: str) -> int:
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run PROMPTS.md with one fresh Claude Code session per prompt.")
     parser.add_argument("--until", default=DEFAULT_TARGET, metavar="PROMPT_ID", help=f"last prompt to complete (default {DEFAULT_TARGET})")
-    parser.add_argument("--max-steps", type=positive_int, metavar="N", help="stop after N sessions")
+    parser.add_argument("--max-steps", type=positive_int, metavar="N", help="stop after N completed sessions")
     parser.add_argument("--dry-run", action="store_true", help="show the plan without starting anything")
+    parser.add_argument("--no-wait", action="store_true", help="exit immediately on rate limits or session errors instead of waiting")
+    parser.add_argument(
+        "--retry-delay",
+        type=positive_int,
+        default=DEFAULT_RETRY_DELAY_SEC,
+        metavar="SEC",
+        help=f"seconds to wait before retrying an interrupted session (default {DEFAULT_RETRY_DELAY_SEC})",
+    )
+    parser.add_argument(
+        "--max-retries",
+        type=positive_int,
+        default=DEFAULT_MAX_RETRIES,
+        metavar="N",
+        help=f"max consecutive non-limit retries per prompt (default {DEFAULT_MAX_RETRIES})",
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
-    # Windows consoles default to a legacy code page that cannot print this output.
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
 
     args = parse_args(argv)
+    if args.dry_run:
+        try:
+            prompts = load_prompts()
+            until = canonical_id(args.until, prompts)
+            if until not in prompts:
+                raise Stop(EXIT_FAILED, f"Unknown prompt ID for --until: {args.until}")
+            return dry_run(args, prompts, until)
+        except Stop as stop:
+            print(f"STOP: {stop.message}")
+            return stop.code
+
+    lock = ProcessLock(LOCK_FILE)
+    if not lock.acquire():
+        print("Another instance of autopilot.py is already running (or waiting for a limit reset). Exiting.")
+        return EXIT_OK
+
     log: Log | None = None
     try:
         prompts = load_prompts()
         until = canonical_id(args.until, prompts)
         if until not in prompts:
             raise Stop(EXIT_FAILED, f"Unknown prompt ID for --until: {args.until}")
-        if args.dry_run:
-            return dry_run(args, prompts, until)
         log = Log(LOG_FILE)
         log.write(f"--- autopilot started {datetime.now():%Y-%m-%d %H:%M:%S}, target {until} ---")
         return run(args, prompts, until, log)
@@ -652,6 +822,7 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         if log is not None:
             log.close()
+        lock.release()
 
 
 if __name__ == "__main__":
