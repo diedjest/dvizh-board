@@ -44,6 +44,7 @@ import {
   type SelectionFrame,
 } from '../selection/geometry';
 import { drawLasso, drawMarquee, drawSelection } from '../selection/overlay';
+import { isFree, isGroup, leavesOf } from '../selection/tree';
 import { IDLE, Tool, ToolState, type ToolContext } from './tool';
 
 export const SELECT_TOOL_ID = 'select';
@@ -67,7 +68,12 @@ const MAX_LIVE_CANDIDATES = 300;
 export interface SelectionSnapshot {
   /** The selected items that exist, in selection order. */
   readonly items: readonly AnyItem[];
-  /** Those that can be changed: unlocked, on a board that can be edited. */
+  /** Those that can be changed, as the items the user selected: a group counts as one. */
+  readonly roots: readonly AnyItem[];
+  /**
+   * What a drag changes: the geometry of the unlocked selected items, on a board that can be
+   * edited. A group is replaced by the items inside it (a group has no transform of its own).
+   */
   readonly movable: readonly AnyItem[];
   /** The frame around the movable items, or null. */
   readonly frame: SelectionFrame | null;
@@ -419,6 +425,21 @@ function areaCandidates(ctx: ToolContext, rect: Rect): AnyItem[] {
   return ctx.scene.query(page, rect).filter((item) => !item.locked && item.parentId === page);
 }
 
+/**
+ * Whether `item` is caught by an area test on single items. A group is caught when all of what
+ * is inside it is (`every`) or when any of it is (`some`): it has no outline of its own.
+ */
+function caught(
+  ctx: ToolContext,
+  item: AnyItem,
+  mode: 'every' | 'some',
+  test: (leaf: AnyItem) => boolean,
+): boolean {
+  if (!isGroup(item)) return test(item);
+  const leaves = leavesOf(ctx.store, [item]);
+  return leaves.length > 0 && (mode === 'every' ? leaves.every(test) : leaves.some(test));
+}
+
 /** Shared by the marquee and the lasso: live selection against the selection before the press. */
 abstract class AreaSelecting extends SelectionState {
   protected pointerId = -1;
@@ -501,8 +522,8 @@ class Marquee extends AreaSelecting {
     const crossing = this.crossing;
     return candidates.filter((item) =>
       crossing
-        ? touchesWindow(item, registry, itemCtx, rect)
-        : insideWindow(item, registry, itemCtx, rect),
+        ? caught(this.ctx, item, 'some', (leaf) => touchesWindow(leaf, registry, itemCtx, rect))
+        : caught(this.ctx, item, 'every', (leaf) => insideWindow(leaf, registry, itemCtx, rect)),
     );
   }
 
@@ -550,7 +571,9 @@ class Lassoing extends AreaSelecting {
     if (!this.#final && candidates.length > MAX_LIVE_CANDIDATES) return null;
     const registry = this.ctx.selection.registry;
     const itemCtx = this.ctx.scene.ctx;
-    return candidates.filter((item) => insideLasso(item, registry, itemCtx, polygon));
+    return candidates.filter((item) =>
+      caught(this.ctx, item, 'every', (leaf) => insideLasso(leaf, registry, itemCtx, polygon)),
+    );
   }
 
   #add(e: BoardPointerEvent): void {
@@ -636,9 +659,12 @@ export abstract class SelectionTool extends Tool {
   snapshot(): SelectionSnapshot {
     if (this.#cache === null) {
       const items = existingItems(this.ctx.store, this.ctx.session.getState().selection);
-      const movable = this.ctx.selection.readOnly() ? [] : items.filter((item) => !item.locked);
+      const roots = this.ctx.selection.readOnly()
+        ? []
+        : items.filter((item) => isFree(this.ctx.store, item));
+      const movable = leavesOf(this.ctx.store, roots);
       const frame = computeFrame(movable, this.ctx.selection.registry, this.ctx.scene.ctx);
-      this.#cache = { items, movable, frame };
+      this.#cache = { items, roots, movable, frame };
     }
     return this.#cache;
   }
@@ -655,7 +681,9 @@ export abstract class SelectionTool extends Tool {
   #itemAt(world: Vec2): AnyItem | null {
     const page = this.ctx.selection.page();
     if (page === null) return null;
-    return this.ctx.scene.hitTest(page, world, { zoom: this.ctx.camera.camera.zoom });
+    const hit = this.ctx.scene.hitTest(page, world, { zoom: this.ctx.camera.camera.zoom });
+    // A hit inside a group is a hit on the group.
+    return hit === null ? null : this.ctx.scene.groupRoot(hit);
   }
 
   override onPointerMove(e: BoardPointerEvent): void {
@@ -668,7 +696,7 @@ export abstract class SelectionTool extends Tool {
       return;
     }
     const hit = this.#itemAt(e.world);
-    const movable = hit !== null && this.snapshot().movable.some((item) => item.id === hit.id);
+    const movable = hit !== null && this.snapshot().roots.some((item) => item.id === hit.id);
     this.cursor = movable ? 'move' : this.idleCursor;
   }
 

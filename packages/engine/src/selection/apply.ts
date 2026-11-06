@@ -5,6 +5,7 @@
 import type { AnyItem, ItemId } from '@dvizh/schema';
 import type { DocStore, ShallowPatch } from '@dvizh/store';
 import type { ItemPatch } from './geometry';
+import { ancestorGroups, isFree, subtreeOf } from './tree';
 
 /** What each selected item becomes, by id. */
 export type Plan = ReadonlyMap<ItemId, ItemPatch>;
@@ -40,10 +41,25 @@ export const SELECTION_DELETE_LABEL = 'selection.delete';
 export const SELECTION_LOCK_LABEL = 'selection.lock';
 export const SELECTION_UNLOCK_LABEL = 'selection.unlock';
 
-/** Deletes the unlocked items of `ids` in one transaction. Returns the ids that were deleted. */
+/**
+ * Deletes the unlocked items of `ids` in one transaction, with everything inside a deleted group
+ * (and a group left empty by it). A group with any locked item inside is not deleted. Returns the
+ * ids that were deleted.
+ */
 export function deleteItems(store: DocStore, ids: readonly ItemId[]): ItemId[] {
-  const doomed = existingItems(store, ids).filter((item) => !item.locked);
+  const roots = existingItems(store, ids).filter((item) => isFree(store, item));
+  const doomed = subtreeOf(store, roots);
   if (doomed.length === 0) return [];
+  // A group whose children are all going is going too, and so is the group above it.
+  const gone = new Set<string>(doomed.map((item) => item.id));
+  for (const root of roots) {
+    for (const group of ancestorGroups(store, root)) {
+      if (gone.has(group.id)) continue;
+      if (!store.query.childrenOf(group.id).every((child) => gone.has(child.id))) break;
+      gone.add(group.id);
+      doomed.push(group);
+    }
+  }
   store.transact(
     (tx) => {
       for (const item of doomed) tx.remove(item.id);
@@ -53,9 +69,14 @@ export function deleteItems(store: DocStore, ids: readonly ItemId[]): ItemId[] {
   return doomed.map((item) => item.id);
 }
 
-/** Sets `locked` on the items of `ids` in one transaction. Returns how many items changed. */
+/**
+ * Sets `locked` on the items of `ids` in one transaction, and on everything inside a group among
+ * them. Returns how many items changed.
+ */
 export function setItemsLocked(store: DocStore, ids: readonly ItemId[], locked: boolean): number {
-  const changing = existingItems(store, ids).filter((item) => item.locked !== locked);
+  const changing = subtreeOf(store, existingItems(store, ids)).filter(
+    (item) => item.locked !== locked,
+  );
   if (changing.length === 0) return 0;
   store.transact(
     (tx) => {

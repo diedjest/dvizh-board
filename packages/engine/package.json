@@ -26,6 +26,7 @@
     "@dvizh/tex": "workspace:*",
     "@dvizh/units": "workspace:*",
     "fractional-indexing": "^4.0.0",
+    "msgpackr": "^2.1.4",
     "zustand": "^5.0.16"
   }
 }

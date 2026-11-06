@@ -12,6 +12,8 @@ export interface MountedApp {
 export interface MountOptions {
   /** The host's platform, or a promise of it (the desktop builds its platform asynchronously). */
   readonly platform: Platform | Promise<Platform>;
+  /** A development build: the engine exposes itself as `window.__dvizh` for tests. */
+  readonly dev?: boolean;
 }
 
 /**
@@ -23,7 +25,11 @@ export function mountApp(container: HTMLElement, options: MountOptions): Mounted
   const root = createRoot(container);
   root.render(
     <StrictMode>
-      <App platform={options.platform} lifecycle={{ window, document }} />
+      <App
+        platform={options.platform}
+        lifecycle={{ window, document }}
+        dev={options.dev === true}
+      />
     </StrictMode>,
   );
   return { unmount: () => root.unmount() };

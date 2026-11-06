@@ -63,7 +63,11 @@ class FakeHost extends EventTarget {
   readonly style = { touchAction: '', cursor: '', outline: '', userSelect: '' };
   tabIndex = -1;
   readonly view: { __dvizh?: unknown } = {};
-  readonly ownerDocument = { defaultView: this.view };
+  readonly ownerDocument = {
+    defaultView: this.view,
+    addEventListener: (): void => undefined,
+    removeEventListener: (): void => undefined,
+  };
   getBoundingClientRect(): { left: number; top: number } {
     return { left: 0, top: 0 };
   }

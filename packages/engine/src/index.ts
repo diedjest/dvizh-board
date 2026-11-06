@@ -194,8 +194,68 @@ export {
 } from './selection/apply';
 export type { Plan } from './selection/apply';
 
+// --- Object operations (M07c): groups, arrangement, style, clipboard, images ---
+export {
+  childrenInOrder,
+  descendantsOf,
+  isFree,
+  isGroup,
+  leavesOf,
+  subtreeOf,
+} from './selection/tree';
+export {
+  SELECTION_GROUP_LABEL,
+  SELECTION_UNGROUP_LABEL,
+  groupItems,
+  ungroupItems,
+} from './selection/groups';
+export { SELECTION_ORDER_LABEL, assignKeys, moveInOrder, reorder } from './selection/order';
+export type { OrderMove } from './selection/order';
+export {
+  ALIGN_MODES,
+  DISTRIBUTE_AXES,
+  SELECTION_ALIGN_LABEL,
+  SELECTION_DISTRIBUTE_LABEL,
+  alignItems,
+  distributeItems,
+  isAlignMode,
+  isDistributeAxis,
+} from './selection/arrange';
+export type { AlignMode, DistributeAxis } from './selection/arrange';
+export { SELECTION_STYLE_LABEL, hasFill, hasStroke, strokeOf, styleItems } from './selection/style';
+export type { StyleChange } from './selection/style';
+export { NO_SELECTION, describeSelection, sameSelectionInfo } from './selection/info';
+export type { SelectionInfo } from './selection/info';
+export { cloneItems } from './clipboard/clone';
+export type { CloneOptions, CloneResult } from './clipboard/clone';
+export {
+  InternalClipboard,
+  decodeClipboard,
+  encodeClipboard,
+  sharedClipboard,
+} from './clipboard/payload';
+export type { ClipboardBlob, ClipboardPayload } from './clipboard/payload';
+export { CLIPBOARD_MARKER_TYPE, attachClipboard } from './clipboard/dom';
+export type { ClipboardActions, ClipboardDocument } from './clipboard/dom';
+export {
+  ClipboardService,
+  EDIT_DUPLICATE_LABEL,
+  EDIT_PASTE_IMAGE_LABEL,
+  EDIT_PASTE_LABEL,
+  PASTE_OFFSET,
+} from './clipboard/service';
+export type { BlobStore, ClipboardServiceOptions } from './clipboard/service';
+export {
+  ImageStore,
+  MAX_IMAGE_BYTES,
+  browserImageDecoder,
+  sha256Hash,
+  sniffImageMime,
+} from './images/images';
+export type { DecodedImage, ImageDecoder, ImageStoreOptions } from './images/images';
+
 export { BUILTIN_COMMAND_LABEL_KEYS, registerBuiltinCommands } from './commands/builtin';
-export type { PenSetArgs, ShapeSetArgs, ZoomFitArgs } from './commands/builtin';
+export type { PenSetArgs, SelectionStyleArgs, ShapeSetArgs, ZoomFitArgs } from './commands/builtin';
 
 export { DEFAULT_PEN_SETTINGS, InkSettingsStore, decodePenSettings } from './ink/settings';
 export type { PenSettings, PenSettingsListener } from './ink/settings';

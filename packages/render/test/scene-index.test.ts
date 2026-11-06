@@ -241,7 +241,15 @@ describe('z-order', () => {
       rect(2, 0, 0, 10, 10, { parentId: id(11), index: 'a0' }),
       rect(3, 0, 0, 10, 10, { index: 'a05' }),
     );
-    expect(ids(scene.query(P1, { x: 0, y: 0, w: 5, h: 5 }))).toEqual([id(1), id(3), id(2)]);
+    // Groups are indexed too (their bounds are their children's); each sits just below its own
+    // children, and the lower group's children stay below the higher group's.
+    expect(ids(scene.query(P1, { x: 0, y: 0, w: 5, h: 5 }))).toEqual([
+      id(10),
+      id(1),
+      id(3),
+      id(11),
+      id(2),
+    ]);
   });
 
   it('a change of index changes the order and the hit', () => {

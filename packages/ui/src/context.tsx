@@ -22,8 +22,11 @@ import type {
   BoardView,
   EngineSnapshot,
   PenSettings,
+  SelectionInfo,
   SessionState,
+  ShapeSettings,
 } from '@dvizh/engine';
+import type { ColorRef, Theme } from '@dvizh/schema';
 import type { PrefsState, PrefsStore } from './stores/prefs-store';
 import type { UiState, UiStore } from './stores/ui-store';
 
@@ -149,4 +152,40 @@ export function useUi<T>(selector: (state: UiState) => T): T {
   const { ui } = useStores();
   const subscribe = useCallback((onChange: () => void) => ui.subscribe(onChange), [ui]);
   return useExternalSelector(subscribe, () => selector(ui.getState()));
+}
+
+// --- Colors, shape style, selection -----------------------------------------------------------
+
+/** The theme the shown page is drawn in. Changes when the page's theme or color overrides do. */
+export function usePageTheme(): Theme {
+  const engine = useEngine();
+  const subscribe = useCallback((onChange: () => void) => engine.subscribe(onChange), [engine]);
+  return useExternalSelector(subscribe, () => engine.pageTheme());
+}
+
+/** What can be done with the selection and the style it shares (see `SelectionInfo`). */
+export function useSelectionInfo(): SelectionInfo {
+  const engine = useEngine();
+  const subscribe = useCallback((onChange: () => void) => engine.subscribe(onChange), [engine]);
+  return useExternalSelector(subscribe, () => engine.selectionInfo());
+}
+
+/** A value derived from the style new shapes are created with. */
+export function useShapeSettings<T>(selector: (state: ShapeSettings) => T): T {
+  const { shapeSettings } = useEngine();
+  const subscribe = useCallback(
+    (onChange: () => void) => shapeSettings.subscribe(onChange),
+    [shapeSettings],
+  );
+  return useExternalSelector(subscribe, () => selector(shapeSettings.getState()));
+}
+
+/** The colors used last, newest first. */
+export function useRecentColors(): readonly ColorRef[] {
+  const { prefs } = useStores();
+  const subscribe = useCallback(
+    (onChange: () => void) => prefs.subscribeRecentColors(onChange),
+    [prefs],
+  );
+  return useSyncExternalStore(subscribe, () => prefs.recentColors);
 }

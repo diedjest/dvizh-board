@@ -218,6 +218,87 @@ const GLYPHS = {
       <path d="M7 10.5h.01M10 10.5h.01M13 10.5h.01M16 10.5h.01M8 14h8" />
     </>
   ),
+  group: (
+    <>
+      <rect x="3.5" y="3.5" width="9" height="9" rx="1.5" />
+      <rect x="11.5" y="11.5" width="9" height="9" rx="1.5" />
+      <path d="M3.5 16v1.5M3.5 20.5H8M20.5 8V3.5H16" strokeDasharray="0.1 2.6" />
+    </>
+  ),
+  ungroup: (
+    <>
+      <rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.5" />
+      <rect x="13" y="13" width="7.5" height="7.5" rx="1.5" />
+    </>
+  ),
+  duplicate: (
+    <>
+      <rect x="8.5" y="8.5" width="11" height="11" rx="2" />
+      <path d="M15.5 8.5V6A2 2 0 0013.5 4H6A2 2 0 004 6v7.5A2 2 0 006 15.5h2.5" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x="5.5" y="10.5" width="13" height="9.5" rx="2" />
+      <path d="M8.5 10.5V8a3.5 3.5 0 017 0v2.5" />
+    </>
+  ),
+  unlock: (
+    <>
+      <rect x="5.5" y="10.5" width="13" height="9.5" rx="2" />
+      <path d="M8.5 10.5V8a3.5 3.5 0 016.8-1.2" />
+    </>
+  ),
+  arrange: (
+    <>
+      <rect x="4" y="4" width="9" height="9" rx="1.5" />
+      <rect x="11" y="11" width="9" height="9" rx="1.5" />
+    </>
+  ),
+  alignLeft: <path d="M4 4v16M8 7h12M8 14h7" />,
+  alignHCenter: <path d="M12 4v16M5 7h14M8 14h8" />,
+  alignRight: <path d="M20 4v16M4 7h12M9 14h7" />,
+  alignTop: <path d="M4 4h16M7 8v12M14 8v7" />,
+  alignVCenter: <path d="M4 12h16M7 5v14M14 8v8" />,
+  alignBottom: <path d="M4 20h16M7 4v12M14 9v7" />,
+  distributeH: <path d="M4 4v16M20 4v16M12 8v8" />,
+  distributeV: <path d="M4 4h16M4 20h16M8 12h8" />,
+  bringFront: (
+    <>
+      <rect x="9" y="9" width="11" height="11" rx="1.5" />
+      <path d="M4 15V5.5A1.5 1.5 0 015.5 4H15" />
+    </>
+  ),
+  bringForward: (
+    <>
+      <path d="M12 4l7 4-7 4-7-4z" />
+      <path d="M5 13l7 4 7-4" opacity="0.5" />
+    </>
+  ),
+  sendBackward: (
+    <>
+      <path d="M12 12l7 4-7 4-7-4z" />
+      <path d="M5 8l7-4 7 4" opacity="0.5" />
+    </>
+  ),
+  sendBack: (
+    <>
+      <rect x="4" y="4" width="11" height="11" rx="1.5" />
+      <path d="M9 20h9.5a1.5 1.5 0 001.5-1.5V9" />
+    </>
+  ),
+  eyedropper: (
+    <>
+      <path d="M14 5l5 5M16.5 3.5a2.1 2.1 0 013 3L17 9l-3-3z" />
+      <path d="M14 8l-8 8-1.5 4 4-1.5 8-8" />
+    </>
+  ),
+  noColor: (
+    <>
+      <circle cx="12" cy="12" r="7.5" />
+      <path d="M6.7 17.3l10.6-10.6" />
+    </>
+  ),
   grid: (
     <>
       <rect x="4" y="4" width="16" height="16" rx="2" />

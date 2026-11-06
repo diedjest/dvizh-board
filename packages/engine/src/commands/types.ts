@@ -1,10 +1,11 @@
 /**
  * Command contracts (ARCHITECTURE.md section 11.4).
  */
-import type { SceneIndex } from '@dvizh/render';
+import type { ItemDefRegistry, SceneIndex } from '@dvizh/render';
 import type { PageId } from '@dvizh/schema';
 import type { DocStore } from '@dvizh/store';
 import type { CameraController } from '../camera/controller';
+import type { ClipboardService } from '../clipboard/service';
 import type { InkSettingsStore } from '../ink/settings';
 import type { CasProvider, MathGraph, SnapEngine } from '../services';
 import type { ShapeSettingsStore } from '../shapes/settings';
@@ -52,6 +53,10 @@ export interface CommandEngine {
   readonly cas: CasProvider;
   /** The spatial index and hit tester over the document's items. */
   readonly scene: SceneIndex;
+  /** The item definitions in use (bounds and geometry for align and distribute). */
+  readonly items: ItemDefRegistry;
+  /** Cut, copy, paste and duplicate. */
+  readonly clipboard: ClipboardService;
   /** Esc: cancels a gesture or the active tool state, else leaves plane focus. */
   cancelInteraction(): boolean;
   /** Runs another command by id, as the UI would. */

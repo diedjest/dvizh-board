@@ -1,9 +1,16 @@
 /**
  * A `DrawContext` that remembers what was drawn, with the transform in force, for the item tests.
  */
-import type { DrawContext, Mat2D, PathData, ResolvedFill, ResolvedStroke } from '@dvizh/draw';
+import type {
+  DrawContext,
+  ImageRef,
+  Mat2D,
+  PathData,
+  ResolvedFill,
+  ResolvedStroke,
+} from '@dvizh/draw';
 import { PATH_CMD } from '@dvizh/draw';
-import type { Vec2 } from '@dvizh/geom2d';
+import type { Rect, Vec2 } from '@dvizh/geom2d';
 
 export interface Drawn<S> {
   readonly path: PathData;
@@ -16,6 +23,7 @@ export interface Drawn<S> {
 export class Recorder implements DrawContext {
   readonly fills: Drawn<ResolvedFill>[] = [];
   readonly strokes: Drawn<ResolvedStroke>[] = [];
+  readonly images: { ref: ImageRef; dst: Rect; crop?: Rect }[] = [];
   #stack: { m: Mat2D; alpha: number; blend: string }[] = [
     { m: [1, 0, 0, 1, 0, 0], alpha: 1, blend: 'normal' },
   ];
@@ -67,7 +75,9 @@ export class Recorder implements DrawContext {
   }
   text(): void {}
   glyphs(): void {}
-  image(): void {}
+  image(src: ImageRef, dst: Rect, crop?: Rect): void {
+    this.images.push({ ref: src, dst, ...(crop === undefined ? {} : { crop }) });
+  }
   setBlend(mode: 'normal' | 'multiply'): void {
     this.#top.blend = mode;
   }

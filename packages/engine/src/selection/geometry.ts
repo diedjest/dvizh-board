@@ -117,7 +117,10 @@ export function itemCorners(item: AnyItem, registry: ItemDefRegistry, ctx: ItemC
   const box = registry.localBox(item, ctx);
   if (box !== undefined) return rectCorners(box).map((p) => localToWorld(item, p));
   const bounds = registry.bounds(item, ctx);
-  return bounds === undefined ? [] : rectCorners(bounds);
+  // A group with nothing in it has no bounds (non-finite): it has no corners either.
+  if (bounds === undefined || !Number.isFinite(bounds.x + bounds.y + bounds.w + bounds.h))
+    return [];
+  return rectCorners(bounds);
 }
 
 /**
