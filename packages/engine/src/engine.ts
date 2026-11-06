@@ -11,15 +11,31 @@
  * (spatial index and hit testing) are real.
  */
 import type { BoardId, Platform, BoardSession } from '@dvizh/platform';
-import { SceneContent, SceneIndex, createItemDefs, type ItemDefRegistry } from '@dvizh/render';
-import type { ItemId, PageRecord, SchemaRegistry } from '@dvizh/schema';
+import {
+  SceneContent,
+  SceneIndex,
+  createItemDefs,
+  resolvePageTheme,
+  type ItemDefRegistry,
+} from '@dvizh/render';
+import {
+  getTheme,
+  type ItemId,
+  type PageRecord,
+  type SchemaRegistry,
+  type Theme,
+} from '@dvizh/schema';
 import type { DocStore, PatchBatch } from '@dvizh/store';
 import { OpenBoard, type OpenBoardOptions } from './board';
 import { CameraController } from './camera/controller';
+import { attachClipboard, type ClipboardDocument } from './clipboard/dom';
+import { sharedClipboard, type InternalClipboard } from './clipboard/payload';
+import { ClipboardService } from './clipboard/service';
 import { registerBuiltinCommands } from './commands/builtin';
 import { CommandRegistry } from './commands/registry';
 import type { CommandEngine, CommandId, EngineSnapshot } from './commands/types';
 import { DEFAULT_FEATURES, type EngineFeatures } from './features';
+import { ImageStore, browserImageDecoder, type ImageDecoder } from './images/images';
 import { InkSettingsStore } from './ink/settings';
 import { GestureRecognizer } from './input/gestures';
 import { attachInput, hostOrigin, type InputHost } from './input/dom';
@@ -36,6 +52,7 @@ import {
   type MathGraph,
   type SnapEngine,
 } from './services';
+import { describeSelection, sameSelectionInfo, type SelectionInfo } from './selection/info';
 import { ShapeSettingsStore } from './shapes/settings';
 import { SessionPersistence, type SessionPersistenceOptions } from './session/persist';
 import { decodeSession, type PersistedSession } from './session/state';
@@ -82,6 +99,13 @@ export interface EngineOptions extends OpenBoardOptions {
   readonly services?: Partial<EngineServices>;
   /** Tuning of the debounced session save. */
   readonly session?: Omit<SessionPersistenceOptions, 'save' | 'onError'>;
+  /**
+   * The clipboard cut, copy and paste go through. Default: the one shared by every engine in this
+   * window, which is how a copy on one board pastes into another.
+   */
+  readonly clipboard?: InternalClipboard;
+  /** Decodes image bytes for drawing and pasting. Default: the browser's `createImageBitmap`. */
+  readonly imageDecoder?: ImageDecoder;
   /** Receives errors thrown by tools, commands, rendering and saves. Default: rethrow asynchronously. */
   readonly onError?: (error: unknown, site: EngineErrorSite) => void;
 }
@@ -120,6 +144,10 @@ export class BoardEngine implements CommandEngine {
   /** The item definitions in use. */
   readonly items: ItemDefRegistry;
   readonly hud: HudHandle;
+  /** Pixels of the image items, decoded from the board's blobs on demand. */
+  readonly images: ImageStore;
+  /** Cut, copy, paste and duplicate. */
+  readonly clipboard: ClipboardService;
 
   readonly platform: Platform;
   readonly registries: Registries;
@@ -139,6 +167,16 @@ export class BoardEngine implements CommandEngine {
   #pageId: PageRecord['id'] | null;
   #host: HTMLElement | null = null;
   #detachInput: (() => void) | null = null;
+  #detachClipboard: (() => void) | null = null;
+  #selectionInfo: {
+    selection: readonly ItemId[];
+    version: number;
+    readOnly: boolean;
+    pageId: PageRecord['id'] | null;
+    info: SelectionInfo;
+  } | null = null;
+  #docVersion = 0;
+  #themeCache: { background: PageRecord['background']; theme: Theme } | null = null;
   #disposed = false;
   #disposing: Promise<void> | null = null;
 
@@ -170,6 +208,13 @@ export class BoardEngine implements CommandEngine {
       onError: (error) => this.#onError(error, 'render'),
     });
 
+    this.images = new ImageStore({
+      load: (hash) => deps.board.getBlob(hash),
+      decode: options.imageDecoder ?? browserImageDecoder,
+      onReady: () => this.renderer.invalidateContent(),
+      onError: (error) => this.#onError(error, 'render'),
+    });
+
     // Session: restore what the last run saved, then follow the open board's page.
     this.session = new SessionStore();
     this.#restoreSession(decodeSession(board.savedSessionState));
@@ -197,6 +242,7 @@ export class BoardEngine implements CommandEngine {
         pageId: () => this.#pageId,
         theme: () => this.renderer.theme,
         smoothing: () => this.ink.getState().smoothing,
+        images: this.images,
       }),
       onError: (error) => this.#onError(error, 'render'),
       lowLatencyCanvas: this.features.lowLatencyCanvas,
@@ -252,6 +298,34 @@ export class BoardEngine implements CommandEngine {
     const wanted = this.session.getState().activeTool;
     this.tools.activate(this.tools.has(wanted) ? wanted : 'select');
 
+    this.clipboard = new ClipboardService({
+      store: this.store,
+      session: this.session,
+      tools: this.tools,
+      schema: deps.registries.schema,
+      items: this.items,
+      itemCtx: this.scene.ctx,
+      clipboard: options.clipboard ?? sharedClipboard,
+      blobs: {
+        get: (hash) => deps.board.getBlob(hash),
+        put: (h, m, d) => deps.board.putBlob(h, m, d),
+      },
+      images: this.images,
+      decode: options.imageDecoder ?? browserImageDecoder,
+      boardId: () => board.view.id,
+      page: () => this.#pageId,
+      readOnly: () => this.board.view.readOnly,
+      view: () => {
+        const { zoom } = this.camera.camera;
+        const { width, height } = this.camera.viewport;
+        return {
+          center: this.camera.camera.screenToWorld(this.camera.center),
+          width: width / zoom,
+          height: height / zoom,
+        };
+      },
+    });
+
     registerBuiltinCommands(this.commands);
 
     this.gestures = new GestureRecognizer(this.camera, {
@@ -288,6 +362,9 @@ export class BoardEngine implements CommandEngine {
     this.#unsubscribes.push(
       board.subscribe(() => this.#syncPage()),
       this.store.subscribe((batch) => this.#onBatch(batch)),
+      this.store.subscribe(() => {
+        this.#docVersion += 1;
+      }),
       // The selection is shown by the selection tools only; leaving them clears it, so Delete
       // never acts on a selection nobody can see.
       this.session.subscribe((state, previous) => {
@@ -365,6 +442,51 @@ export class BoardEngine implements CommandEngine {
   }
 
   /**
+   * The theme the shown page is drawn in (its named theme with the page's color overrides). Read
+   * from the document, so it is current as soon as the page record changes; the same object comes
+   * back while the page background is unchanged.
+   */
+  pageTheme(): Theme {
+    const background = this.#pageBackground();
+    if (background === undefined) return getTheme('light');
+    if (this.#themeCache?.background !== background) {
+      this.#themeCache = { background, theme: resolvePageTheme(background) };
+    }
+    return this.#themeCache.theme;
+  }
+
+  /**
+   * What can be done with the selection and the style it shares (see `SelectionInfo`). The same
+   * object comes back while the selection and the document are unchanged, so a UI can compare by
+   * reference.
+   */
+  selectionInfo(): SelectionInfo {
+    const { selection } = this.session.getState();
+    const readOnly = this.board.view.readOnly;
+    const cached = this.#selectionInfo;
+    if (
+      cached !== null &&
+      cached.selection === selection &&
+      cached.version === this.#docVersion &&
+      cached.readOnly === readOnly &&
+      cached.pageId === this.#pageId
+    ) {
+      return cached.info;
+    }
+    const fresh = describeSelection(this.store, selection, this.#pageId, readOnly);
+    // An equal description keeps its identity across edits that did not change it.
+    const info = cached !== null && sameSelectionInfo(cached.info, fresh) ? cached.info : fresh;
+    this.#selectionInfo = {
+      selection,
+      version: this.#docVersion,
+      readOnly,
+      pageId: this.#pageId,
+      info,
+    };
+    return info;
+  }
+
+  /**
    * Calls `listener` after anything `snapshot()` reports may have changed: a document change
    * (undo availability), a session change (tool, selection, snapping) or a change of the open
    * board (page, read-only). It is how a UI re-reads `snapshot()` without polling. Pointer-rate
@@ -415,6 +537,14 @@ export class BoardEngine implements CommandEngine {
     this.renderer.mount(host);
     this.#host = host;
     this.#detachInput = attachInput(host as unknown as InputHost, this.input);
+    this.#detachClipboard = attachClipboard(host.ownerDocument as unknown as ClipboardDocument, {
+      hasSelection: () => this.session.getState().selection.length > 0,
+      copy: () => this.#clipboardJob(() => this.clipboard.copy(this.session.getState().selection)),
+      cut: () => this.#clipboardJob(() => this.clipboard.cut(this.session.getState().selection)),
+      paste: () => this.#clipboardJob(() => this.clipboard.paste()),
+      pasteImage: (bytes) => this.#clipboardJob(() => this.clipboard.pasteImage(bytes)),
+      onError: (error) => this.#onError(error, 'command'),
+    });
     if (this.#dev) {
       const view = host.ownerDocument.defaultView;
       if (view !== null) view.__dvizh = this;
@@ -426,6 +556,8 @@ export class BoardEngine implements CommandEngine {
     if (host === null) return;
     this.#detachInput?.();
     this.#detachInput = null;
+    this.#detachClipboard?.();
+    this.#detachClipboard = null;
     this.input.reset();
     this.tools.cancel();
     this.renderer.unmount();
@@ -451,6 +583,7 @@ export class BoardEngine implements CommandEngine {
     this.#unwatchPage?.();
     this.#unwatchPage = null;
     this.#unbindSessionLifecycle?.();
+    this.images.dispose();
     // The session goes first: closing the board closes the session it is written through.
     try {
       await this.#persistence.flush('close');
@@ -462,6 +595,12 @@ export class BoardEngine implements CommandEngine {
   }
 
   // --- Internals -----------------------------------------------------------------------------
+
+  /** A clipboard event's work: not while a tool is mid-gesture, not after dispose. */
+  #clipboardJob(work: () => Promise<unknown>): Promise<unknown> {
+    if (this.#disposed || this.tools.busy || this.gestures.active) return Promise.resolve();
+    return work();
+  }
 
   /** Applies a decoded `session_state`, keeping only what still exists in the document. */
   #restoreSession(saved: Partial<PersistedSession>): void {
